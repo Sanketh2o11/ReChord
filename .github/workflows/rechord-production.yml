@@ -1,0 +1,66 @@
+name: ReChord ARM64 production build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Locate Android SDK manifest analyzer
+        run: |
+          set -eu
+          analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          if [[ ! -x "$analyzer" ]]; then
+            analyzer=$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer -executable | sort -V | tail -1)
+          fi
+          test -x "$analyzer"
+          dirname "$analyzer" >> "$GITHUB_PATH"
+      - run: python3 tools/check_rechord.py
+      - name: Test controller policy and assemble
+        run: bash gradlew :app:testProdReleaseUnitTest --tests '*MediaSessionAuthorizationTest' :app:assembleProdRelease -Pbitchord.bundleWear=false --max-workers=2
+      - name: Verify ARM64 APK
+        run: |
+          set -eu
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp app/build/outputs/apk/prod/release/*arm64-v8a*.apk ReChord-arm64-unsigned.apk
+          test -s app/build/outputs/mapping/prodRelease/mapping.txt
+          "$tools/aapt" dump badging ReChord-arm64-unsigned.apk > badging.txt
+          grep "^package: name='io.github.sanketh2o11.rechord'" badging.txt
+          apkanalyzer manifest print ReChord-arm64-unsigned.apk > manifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          a = '{http://schemas.android.com/apk/res/android}'
+          app = ET.parse('manifest.xml').getroot().find('application')
+          assert app.get(a+'debuggable', 'false') == 'false'
+          activities = {x.get(a+'name') for x in app.findall('activity') if x.get(a+'enabled') != 'false'}
+          for x in list(app.findall('activity')) + list(app.findall('activity-alias')):
+              if x.get(a+'enabled') == 'false' or x.get(a+'exported') != 'true':
+                  continue
+              if x.get(a+'targetActivity', x.get(a+'name')) not in activities:
+                  continue
+              for f in x.findall('intent-filter'):
+                  if (any(i.get(a+'name') == 'android.intent.action.MAIN' for i in f.findall('action')) and
+                      any(i.get(a+'name') == 'android.intent.category.LAUNCHER' for i in f.findall('category'))):
+                      print('Launcher:', x.get(a+'name'))
+                      raise SystemExit(0)
+          raise SystemExit('Missing enabled launcher')
+          PY
+          grep "^application-label:'ReChord'" badging.txt
+          grep "^native-code:.*arm64-v8a" badging.txt
+          grep -F "versionName='1.10.1'" badging.txt
+          sha256sum ReChord-arm64-unsigned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReChord-arm64-unsigned
+          path: ReChord-arm64-unsigned.apk
+          if-no-files-found: error
+          retention-days: 2
