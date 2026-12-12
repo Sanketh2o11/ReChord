@@ -547,6 +547,186 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
+private data class AppMessages(
+    val resourceLocale: java.util.Locale,
+    val webdavUploadSummaryTemplate: String,
+    val noAudioVersionMessage: String,
+    val noVideoVersionMessage: String,
+    val radioStartedTemplate: String,
+    val partyQueueFullMessage: String,
+    val songAddedToQueueMessage: String,
+    val songWillPlayNextMessage: String,
+    val artistLabel: String,
+    val albumLabel: String,
+    val couldntFindTemplate: String,
+    val couldntOpenLinkMessage: String,
+    val noTracksHereMessage: String,
+    val couldntLoadTracksMessage: String,
+    val storageRequiredSaveMessage: String,
+    val storageRequiredReadMessage: String,
+    val wifiOnlyDownloadRefusalMessage: String,
+    val alreadyDownloadedMessage: String,
+    val spotifyLabel: String,
+    val playlistReorderedMessage: String,
+    val reorderFailedMessage: String,
+    val searchSourceAddonsLabel: String,
+    val localMusicLabel: String,
+    val versionSwitchInPartyMessage: String,
+    val songAddedToPlaylistMessage: String,
+    val songAlreadyInPlaylistMessage: String,
+    val genericFailedMessage: String,
+    val spotifyImportFallbackTemplate: String,
+    val spotifyImportDoneTemplate: String,
+    val pinnedPlaylistLimitMessage: String,
+    val loginFailedMessage: String,
+)
+
+@Composable
+private fun appMessages() = AppMessages(
+    resourceLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault(),
+    webdavUploadSummaryTemplate = stringResource(R.string.webdav_upload_summary),
+    noAudioVersionMessage = stringResource(R.string.no_audio_version),
+    noVideoVersionMessage = stringResource(R.string.no_video_version),
+    radioStartedTemplate = stringResource(R.string.radio_started),
+    partyQueueFullMessage = stringResource(R.string.party_queue_full, 25),
+    songAddedToQueueMessage = stringResource(R.string.song_added_to_queue),
+    songWillPlayNextMessage = stringResource(R.string.song_will_play_next),
+    artistLabel = stringResource(R.string.artist),
+    albumLabel = stringResource(R.string.album),
+    couldntFindTemplate = stringResource(R.string.couldnt_find),
+    couldntOpenLinkMessage = stringResource(R.string.couldnt_open_link),
+    noTracksHereMessage = stringResource(R.string.no_tracks_here),
+    couldntLoadTracksMessage = stringResource(R.string.couldnt_load_tracks),
+    storageRequiredSaveMessage = stringResource(R.string.storage_required_save),
+    storageRequiredReadMessage = stringResource(R.string.storage_required_read),
+    wifiOnlyDownloadRefusalMessage = stringResource(R.string.wifi_only_download_refusal),
+    alreadyDownloadedMessage = stringResource(R.string.already_downloaded),
+    spotifyLabel = stringResource(R.string.spotify),
+    playlistReorderedMessage = stringResource(R.string.playlist_reordered),
+    reorderFailedMessage = stringResource(R.string.reorder_failed),
+    searchSourceAddonsLabel = stringResource(R.string.search_source_addons),
+    localMusicLabel = stringResource(R.string.local_music),
+    versionSwitchInPartyMessage = stringResource(R.string.version_switch_in_party),
+    songAddedToPlaylistMessage = stringResource(R.string.song_added_to_playlist),
+    songAlreadyInPlaylistMessage = stringResource(R.string.song_already_in_playlist),
+    genericFailedMessage = stringResource(R.string.failed),
+    spotifyImportFallbackTemplate = stringResource(R.string.spotify_import_local_fallback),
+    spotifyImportDoneTemplate = stringResource(R.string.spotify_import_done),
+    pinnedPlaylistLimitMessage = stringResource(
+        R.string.pinned_playlist_limit,
+        AppSettings.MAX_PINNED_PLAYLISTS,
+    ),
+    loginFailedMessage = stringResource(R.string.login_failed),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WebDavSettingsDialog(hazeState: HazeState, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
+    val webdavUsername by AppSettings.webdavUsername.collectAsStateWithLifecycle()
+    val webdavPassword by AppSettings.webdavPassword.collectAsStateWithLifecycle()
+    ServerEditorHost(
+        hazeState = hazeState,
+        title = stringResource(R.string.webdav),
+        description = stringResource(R.string.webdav_description),
+        fields = listOf(
+            FieldConfig(
+                initial = webdavUrl,
+                placeholder = stringResource(R.string.webdav_server_url_hint),
+                keyboardType = KeyboardType.Uri,
+            ),
+            FieldConfig(
+                initial = webdavUsername,
+                placeholder = stringResource(R.string.username),
+            ),
+            FieldConfig(
+                initial = webdavPassword,
+                placeholder = stringResource(R.string.password),
+                keyboardType = KeyboardType.Password,
+                isPassword = true,
+            ),
+        ),
+        canSubmit = { it[0].isNotBlank() },
+        testFailedRes = R.string.webdav_test_failed,
+        onTest = { (url, username, password) ->
+            com.music.bitchord.data.webdav.WebDavRepository.testConnection(
+                url.trim(),
+                username.trim(),
+                password,
+            )
+        },
+        onSave = { (url, username, password) ->
+            AppSettings.setWebDavUrl(url.trim())
+            AppSettings.setWebDavUsername(username.trim())
+            AppSettings.setWebDavPassword(password)
+            onClose()
+        },
+        onDismiss = { onClose() },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SmbSettingsDialog(hazeState: HazeState, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
+    val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
+    val smbBasePath by AppSettings.smbBasePath.collectAsStateWithLifecycle()
+    val smbUsername by AppSettings.smbUsername.collectAsStateWithLifecycle()
+    val smbPassword by AppSettings.smbPassword.collectAsStateWithLifecycle()
+    ServerEditorHost(
+        hazeState = hazeState,
+        title = stringResource(R.string.smb),
+        description = stringResource(R.string.smb_description),
+        fields = listOf(
+            FieldConfig(
+                initial = smbHost,
+                placeholder = stringResource(R.string.smb_server_hint),
+                keyboardType = KeyboardType.Uri,
+            ),
+            FieldConfig(
+                initial = smbShare,
+                placeholder = stringResource(R.string.smb_share_hint),
+            ),
+            FieldConfig(
+                initial = smbBasePath,
+                placeholder = stringResource(R.string.smb_folder_hint),
+            ),
+            FieldConfig(
+                initial = smbUsername,
+                placeholder = stringResource(R.string.username),
+            ),
+            FieldConfig(
+                initial = smbPassword,
+                placeholder = stringResource(R.string.password),
+                keyboardType = KeyboardType.Password,
+                isPassword = true,
+            ),
+        ),
+        canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
+        testFailedRes = R.string.smb_test_failed,
+        onTest = { (host, share, folder, username, password) ->
+            com.music.bitchord.data.smb.SmbRepository.testConnection(
+                host.trim(),
+                share.trim(),
+                folder.trim(),
+                username.trim(),
+                password,
+            )
+        },
+        onSave = { (host, share, folder, username, password) ->
+            AppSettings.setSmbHost(host.trim())
+            AppSettings.setSmbShare(share.trim())
+            AppSettings.setSmbBasePath(folder.trim())
+            AppSettings.setSmbUsername(username.trim())
+            AppSettings.setSmbPassword(password)
+            onClose()
+        },
+        onDismiss = { onClose() },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BitChordApp(
@@ -566,40 +746,7 @@ private fun BitChordApp(
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
-    val resourceLocale = LocalConfiguration.current.locales[0]
-    val webdavUploadSummaryTemplate = stringResource(R.string.webdav_upload_summary)
-    val noAudioVersionMessage = stringResource(R.string.no_audio_version)
-    val noVideoVersionMessage = stringResource(R.string.no_video_version)
-    val radioStartedTemplate = stringResource(R.string.radio_started)
-    val partyQueueFullMessage = stringResource(R.string.party_queue_full, 25)
-    val songAddedToQueueMessage = stringResource(R.string.song_added_to_queue)
-    val songWillPlayNextMessage = stringResource(R.string.song_will_play_next)
-    val artistLabel = stringResource(R.string.artist)
-    val albumLabel = stringResource(R.string.album)
-    val couldntFindTemplate = stringResource(R.string.couldnt_find)
-    val couldntOpenLinkMessage = stringResource(R.string.couldnt_open_link)
-    val noTracksHereMessage = stringResource(R.string.no_tracks_here)
-    val couldntLoadTracksMessage = stringResource(R.string.couldnt_load_tracks)
-    val storageRequiredSaveMessage = stringResource(R.string.storage_required_save)
-    val storageRequiredReadMessage = stringResource(R.string.storage_required_read)
-    val wifiOnlyDownloadRefusalMessage = stringResource(R.string.wifi_only_download_refusal)
-    val alreadyDownloadedMessage = stringResource(R.string.already_downloaded)
-    val spotifyLabel = stringResource(R.string.spotify)
-    val playlistReorderedMessage = stringResource(R.string.playlist_reordered)
-    val reorderFailedMessage = stringResource(R.string.reorder_failed)
-    val searchSourceAddonsLabel = stringResource(R.string.search_source_addons)
-    val localMusicLabel = stringResource(R.string.local_music)
-    val versionSwitchInPartyMessage = stringResource(R.string.version_switch_in_party)
-    val songAddedToPlaylistMessage = stringResource(R.string.song_added_to_playlist)
-    val songAlreadyInPlaylistMessage = stringResource(R.string.song_already_in_playlist)
-    val genericFailedMessage = stringResource(R.string.failed)
-    val spotifyImportFallbackTemplate = stringResource(R.string.spotify_import_local_fallback)
-    val spotifyImportDoneTemplate = stringResource(R.string.spotify_import_done)
-    val pinnedPlaylistLimitMessage = stringResource(
-        R.string.pinned_playlist_limit,
-        AppSettings.MAX_PINNED_PLAYLISTS,
-    )
-    val loginFailedMessage = stringResource(R.string.login_failed)
+    val appText = appMessages()
     val clipboard = LocalClipboardManager.current
     val hazeState = remember { HazeState() }
     // Recording the backdrop layer costs a draw pass, so it only runs when a
@@ -1449,8 +1596,8 @@ private fun BitChordApp(
             val summary = com.music.bitchord.data.webdav.WebDavUploads.upload(context, songs)
             if (summary.total > 0) {
                 showQueueNotice(
-                    webdavUploadSummaryTemplate.format(
-                        resourceLocale,
+                    appText.webdavUploadSummaryTemplate.format(
+                        appText.resourceLocale,
                         summary.uploaded,
                         summary.skipped,
                         summary.failed,
@@ -1500,7 +1647,7 @@ private fun BitChordApp(
                 TrackLog.w("Player", "audio switch found no distinct official song", song.videoId)
                 // The switch is always offered now, so say when there was nothing to switch to.
                 if (song.videoId !in missingVersions) missingVersions += song.videoId
-                if (stillCurrent) showQueueNotice(noAudioVersionMessage)
+                if (stillCurrent) showQueueNotice(appText.noAudioVersionMessage)
                 if (stillCurrent && resumeAfterResolution) c.play()
                 return
             }
@@ -1571,7 +1718,7 @@ private fun BitChordApp(
             if (video == null || video.videoId == song.videoId) {
                 TrackLog.w("Player", "video switch found no distinct video", song.videoId)
                 if (song.videoId !in missingVersions) missingVersions += song.videoId
-                if (stillCurrent) showQueueNotice(noVideoVersionMessage)
+                if (stillCurrent) showQueueNotice(appText.noVideoVersionMessage)
                 if (stillCurrent && resumeAfterResolution) c.play()
                 return
             }
@@ -1812,7 +1959,7 @@ private fun BitChordApp(
                 activeController.commitRadioQueue()
                 Toast.makeText(
                     context,
-                    radioStartedTemplate.format(resourceLocale, song.title),
+                    appText.radioStartedTemplate.format(appText.resourceLocale, song.title),
                     Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -1883,7 +2030,7 @@ private fun BitChordApp(
                 if (ListenTogether.state.value.inParty) {
                     val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
                     if (upcoming >= 25) {
-                        showQueueNotice(partyQueueFullMessage)
+                        showQueueNotice(appText.partyQueueFullMessage)
                         return@launch
                     }
                 }
@@ -1902,7 +2049,7 @@ private fun BitChordApp(
                     playbackSourceId = current?.playbackSourceId,
                 ).asQueueEntry(QueueTier.USER_QUEUE)
                 it.addMediaItem(at, queued.toMediaItem())
-                showQueueNotice(songAddedToQueueMessage)
+                showQueueNotice(appText.songAddedToQueueMessage)
             }
         }
     }
@@ -1913,7 +2060,7 @@ private fun BitChordApp(
                 if (ListenTogether.state.value.inParty) {
                     val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
                     if (upcoming >= 25) {
-                        showQueueNotice(partyQueueFullMessage)
+                        showQueueNotice(appText.partyQueueFullMessage)
                         return@launch
                     }
                 }
@@ -1932,7 +2079,7 @@ private fun BitChordApp(
                     playbackSourceId = current?.playbackSourceId,
                 ).asQueueEntry(QueueTier.USER_QUEUE)
                 it.addMediaItem(at, queued.toMediaItem())
-                showQueueNotice(songWillPlayNextMessage)
+                showQueueNotice(appText.songWillPlayNextMessage)
             }
         }
     }
@@ -1965,7 +2112,7 @@ private fun BitChordApp(
         artwork: String? = null,
     ) {
         if (browseId != null) {
-            val credit = subtitle ?: if (type == BrowseType.ARTIST) artistLabel else albumLabel
+            val credit = subtitle ?: if (type == BrowseType.ARTIST) appText.artistLabel else appText.albumLabel
             viewModel.openDetail(browseId, name, credit, artwork, type)
             return
         }
@@ -1983,7 +2130,7 @@ private fun BitChordApp(
             if (hit == null) {
                 Toast.makeText(
                     context,
-                    couldntFindTemplate.format(resourceLocale, name),
+                    appText.couldntFindTemplate.format(appText.resourceLocale, name),
                     Toast.LENGTH_SHORT,
                 ).show()
             } else {
@@ -2027,7 +2174,7 @@ private fun BitChordApp(
                         val upcoming = (c.mediaItemCount - (c.currentMediaItemIndex + 1)).coerceAtLeast(0)
                         val slotsLeft = (25 - upcoming).coerceAtLeast(0)
                         if (slotsLeft <= 0) {
-                            showQueueNotice(partyQueueFullMessage)
+                            showQueueNotice(appText.partyQueueFullMessage)
                             return@launch
                         }
                         songs.take(slotsLeft)
@@ -2091,7 +2238,7 @@ private fun BitChordApp(
                 if (song == null) {
                     Toast.makeText(
                         context,
-                        couldntOpenLinkMessage,
+                        appText.couldntOpenLinkMessage,
                         Toast.LENGTH_SHORT,
                     ).show()
                 } else {
@@ -2247,12 +2394,12 @@ private fun BitChordApp(
         when {
             target.songs.isNotEmpty() -> stamp(target.songs)
             target.browseId == null ->
-                Toast.makeText(context, noTracksHereMessage, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, appText.noTracksHereMessage, Toast.LENGTH_SHORT).show()
             else -> viewModel.collectSongs(target.browseId, target.thumbnailUrl) { result ->
                 result.fold(
                     onSuccess = stamp,
                     onFailure = {
-                        val message = it.message ?: couldntLoadTracksMessage
+                        val message = it.message ?: appText.couldntLoadTracksMessage
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     },
                 )
@@ -2293,7 +2440,7 @@ private fun BitChordApp(
             // The one case where refusing is fatal: below API 29 there is no
             // other way to reach the Music folder.
             else -> Toast
-                .makeText(context, storageRequiredSaveMessage, Toast.LENGTH_SHORT)
+                .makeText(context, appText.storageRequiredSaveMessage, Toast.LENGTH_SHORT)
                 .show()
         }
     }
@@ -2305,7 +2452,7 @@ private fun BitChordApp(
             viewModel.reloadLocalDetail("local:downloads")
             viewModel.loadLibrarySongs()
         } else {
-            Toast.makeText(context, storageRequiredReadMessage, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appText.storageRequiredReadMessage, Toast.LENGTH_SHORT).show()
         }
     }
     val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -2456,12 +2603,12 @@ private fun BitChordApp(
             // long message. So this one is said whatever the count.
             blocked -> Toast.makeText(
                 context,
-                wifiOnlyDownloadRefusalMessage,
+                appText.wifiOnlyDownloadRefusalMessage,
                 Toast.LENGTH_LONG,
             ).show()
             requested.size > 1 -> {
                 val message = if (songs.isEmpty()) {
-                    alreadyDownloadedMessage
+                    appText.alreadyDownloadedMessage
                 } else {
                     context.resources.getQuantityString(
                         R.plurals.downloading_song_count,
@@ -2877,7 +3024,7 @@ private fun BitChordApp(
                     viewModel.openDetail(
                         id,
                         name,
-                        artistLabel,
+                        appText.artistLabel,
                         null,
                         BrowseType.ARTIST,
                     )
@@ -2888,14 +3035,14 @@ private fun BitChordApp(
                             viewModel.openDetail(
                                 found,
                                 name,
-                                artistLabel,
+                                appText.artistLabel,
                                 null,
                                 BrowseType.ARTIST,
                             )
                         } else {
                             Toast.makeText(
                                 context,
-                                couldntFindTemplate.format(resourceLocale, name),
+                                appText.couldntFindTemplate.format(appText.resourceLocale, name),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -3209,7 +3356,7 @@ private fun BitChordApp(
                                     viewModel.openDetail(
                                         browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
                                         title = playlist.name,
-                                        subtitle = playlist.owner ?: spotifyLabel,
+                                        subtitle = playlist.owner ?: appText.spotifyLabel,
                                         thumbnailUrl = playlist.imageUrl,
                                         type = BrowseType.PLAYLIST,
                                     )
@@ -3576,7 +3723,7 @@ private fun BitChordApp(
                                                 viewModel.reorderPlaylist(reordering, original, reordered) { saved ->
                                                     reorderSaving = false
                                                     showQueueNotice(
-                                                        if (saved) playlistReorderedMessage else reorderFailedMessage,
+                                                        if (saved) appText.playlistReorderedMessage else appText.reorderFailedMessage,
                                                     )
                                                     if (saved && reorderTarget == reordering) reorderTarget = null
                                                 }
@@ -3860,13 +4007,13 @@ private fun BitChordApp(
                                         index,
                                         if (searchSource == SearchSource.ADDONS) {
                                             QueueSource(
-                                                searchSourceAddonsLabel,
+                                                appText.searchSourceAddonsLabel,
                                                 PlaybackSourceType.BROWSE,
                                                 "addons:search",
                                             )
                                         } else {
                                             QueueSource(
-                                                localMusicLabel,
+                                                appText.localMusicLabel,
                                                 PlaybackSourceType.BROWSE,
                                                 "local:all",
                                             )
@@ -4615,7 +4762,7 @@ private fun BitChordApp(
                     // A party plays one cut for everyone in it — see
                     // [PlaybackService.smoothSwapCurrentTrackVersion].
                     if (partyState.inParty) {
-                        showQueueNotice(versionSwitchInPartyMessage)
+                        showQueueNotice(appText.versionSwitchInPartyMessage)
                         return@toggle
                     }
                     if (switchingAudioVersion) return@toggle
@@ -4809,7 +4956,7 @@ private fun BitChordApp(
                     )
                 },
                 onOpenArtist = { id ->
-                    openPage(id, song.artist, artistLabel, BrowseType.ARTIST)
+                    openPage(id, song.artist, appText.artistLabel, BrowseType.ARTIST)
                 },
                 // The player backfills its own track; any other row is
                 // looked up as the menu opens — see `needsLinks` above.
@@ -5256,10 +5403,10 @@ private fun BitChordApp(
                                     added > 1 -> context.resources.getQuantityString(
                                         R.plurals.added_to_playlists_notice, added, added,
                                     )
-                                    added == 1 -> songAddedToPlaylistMessage
+                                    added == 1 -> appText.songAddedToPlaylistMessage
                                     alreadyThere > 0 && failed == 0 ->
-                                        songAlreadyInPlaylistMessage
-                                    else -> genericFailedMessage
+                                        appText.songAlreadyInPlaylistMessage
+                                    else -> appText.genericFailedMessage
                                 },
                             )
                         }
@@ -5282,9 +5429,9 @@ private fun BitChordApp(
                     viewModel.addSongsToPlaylists(picked, target.songs) { added, alreadyThere, failed ->
                         showQueueNotice(
                             when {
-                                added > 0 -> songAddedToPlaylistMessage
-                                alreadyThere > 0 && failed == 0 -> songAlreadyInPlaylistMessage
-                                else -> genericFailedMessage
+                                added > 0 -> appText.songAddedToPlaylistMessage
+                                alreadyThere > 0 && failed == 0 -> appText.songAlreadyInPlaylistMessage
+                                else -> appText.genericFailedMessage
                             },
                         )
                     }
@@ -5340,16 +5487,16 @@ private fun BitChordApp(
                                 result.added > 1 -> context.resources.getQuantityString(
                                     R.plurals.added_to_playlists_notice, result.added, result.added,
                                 )
-                                result.added == 1 -> songAddedToPlaylistMessage
-                                result.alreadyThere > 0 -> songAlreadyInPlaylistMessage
-                                else -> genericFailedMessage
+                                result.added == 1 -> appText.songAddedToPlaylistMessage
+                                result.alreadyThere > 0 -> appText.songAlreadyInPlaylistMessage
+                                else -> appText.genericFailedMessage
                             },
                         )
                     }
                 },
                 onCreate = { title, _ ->
                     OfflinePlaylists.create(title, listOfNotNull(target))
-                    if (target != null) showQueueNotice(songAddedToPlaylistMessage)
+                    if (target != null) showQueueNotice(appText.songAddedToPlaylistMessage)
                 },
             )
         }
@@ -5368,9 +5515,9 @@ private fun BitChordApp(
                     ) { browseId, pTitle, savedLocally ->
                         showQueueNotice(
                             if (savedLocally && signedIn) {
-                                spotifyImportFallbackTemplate.format(resourceLocale, pTitle)
+                                appText.spotifyImportFallbackTemplate.format(appText.resourceLocale, pTitle)
                             } else {
-                                spotifyImportDoneTemplate.format(resourceLocale, pTitle)
+                                appText.spotifyImportDoneTemplate.format(appText.resourceLocale, pTitle)
                             },
                         )
                         browseId?.let { id ->
@@ -5545,7 +5692,7 @@ private fun BitChordApp(
                         if (!nowPinned && id !in pinnedPlaylists) {
                             Toast.makeText(
                                 context,
-                                pinnedPlaylistLimitMessage,
+                                appText.pinnedPlaylistLimitMessage,
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -5592,7 +5739,7 @@ private fun BitChordApp(
                             if (reorderTarget != p) return@loadPlaylistEntries
                             reorderEntries = result.fold(
                                 onSuccess = { UiState.Success(it) },
-                                onFailure = { UiState.Error(genericFailedMessage) },
+                                onFailure = { UiState.Error(appText.genericFailedMessage) },
                             )
                         }
                     }
@@ -5974,10 +6121,10 @@ private fun BitChordApp(
                                     showLastfmLogin = false
                                 }
                                 .onFailure { e ->
-                                    lastfmError = e.message ?: loginFailedMessage
+                                    lastfmError = e.message ?: appText.loginFailedMessage
                                 }
                         } catch (e: Exception) {
-                            lastfmError = e.message ?: loginFailedMessage
+                            lastfmError = e.message ?: appText.loginFailedMessage
                         } finally {
                             lastfmLoading = false
                         }
@@ -5988,107 +6135,11 @@ private fun BitChordApp(
         }
 
         if (showWebDavEditor) {
-            BackHandler { showWebDavEditor = false }
-            val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
-            val webdavUsername by AppSettings.webdavUsername.collectAsStateWithLifecycle()
-            val webdavPassword by AppSettings.webdavPassword.collectAsStateWithLifecycle()
-            ServerEditorHost(
-                hazeState = hazeState,
-                title = stringResource(R.string.webdav),
-                description = stringResource(R.string.webdav_description),
-                fields = listOf(
-                    FieldConfig(
-                        initial = webdavUrl,
-                        placeholder = stringResource(R.string.webdav_server_url_hint),
-                        keyboardType = KeyboardType.Uri,
-                    ),
-                    FieldConfig(
-                        initial = webdavUsername,
-                        placeholder = stringResource(R.string.username),
-                    ),
-                    FieldConfig(
-                        initial = webdavPassword,
-                        placeholder = stringResource(R.string.password),
-                        keyboardType = KeyboardType.Password,
-                        isPassword = true,
-                    ),
-                ),
-                canSubmit = { it[0].isNotBlank() },
-                testFailedRes = R.string.webdav_test_failed,
-                onTest = { (url, username, password) ->
-                    com.music.bitchord.data.webdav.WebDavRepository.testConnection(
-                        url.trim(),
-                        username.trim(),
-                        password,
-                    )
-                },
-                onSave = { (url, username, password) ->
-                    AppSettings.setWebDavUrl(url.trim())
-                    AppSettings.setWebDavUsername(username.trim())
-                    AppSettings.setWebDavPassword(password)
-                    showWebDavEditor = false
-                },
-                onDismiss = { showWebDavEditor = false },
-            )
+            WebDavSettingsDialog(hazeState) { showWebDavEditor = false }
         }
 
         if (showSmbEditor) {
-            BackHandler { showSmbEditor = false }
-            val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
-            val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
-            val smbBasePath by AppSettings.smbBasePath.collectAsStateWithLifecycle()
-            val smbUsername by AppSettings.smbUsername.collectAsStateWithLifecycle()
-            val smbPassword by AppSettings.smbPassword.collectAsStateWithLifecycle()
-            ServerEditorHost(
-                hazeState = hazeState,
-                title = stringResource(R.string.smb),
-                description = stringResource(R.string.smb_description),
-                fields = listOf(
-                    FieldConfig(
-                        initial = smbHost,
-                        placeholder = stringResource(R.string.smb_server_hint),
-                        keyboardType = KeyboardType.Uri,
-                    ),
-                    FieldConfig(
-                        initial = smbShare,
-                        placeholder = stringResource(R.string.smb_share_hint),
-                    ),
-                    FieldConfig(
-                        initial = smbBasePath,
-                        placeholder = stringResource(R.string.smb_folder_hint),
-                    ),
-                    FieldConfig(
-                        initial = smbUsername,
-                        placeholder = stringResource(R.string.username),
-                    ),
-                    FieldConfig(
-                        initial = smbPassword,
-                        placeholder = stringResource(R.string.password),
-                        keyboardType = KeyboardType.Password,
-                        isPassword = true,
-                    ),
-                ),
-                canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
-                testFailedRes = R.string.smb_test_failed,
-                onTest = { (host, share, folder, username, password) ->
-                    com.music.bitchord.data.smb.SmbRepository.testConnection(
-                        host.trim(),
-                        share.trim(),
-                        folder.trim(),
-                        username.trim(),
-                        password,
-                    )
-                },
-                onSave = { (host, share, folder, username, password) ->
-                    AppSettings.setSmbHost(host.trim())
-                    AppSettings.setSmbShare(share.trim())
-                    AppSettings.setSmbBasePath(folder.trim())
-                    AppSettings.setSmbUsername(username.trim())
-                    AppSettings.setSmbPassword(password)
-                    showSmbEditor = false
-                },
-                onDismiss = { showSmbEditor = false },
-            )
+            SmbSettingsDialog(hazeState) { showSmbEditor = false }
         }
 
         // A clash mid-upload, answered here so the scrim covers the tab bar
