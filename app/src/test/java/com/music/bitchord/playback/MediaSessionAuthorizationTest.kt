@@ -5,6 +5,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaSessionAuthorizationTest {
+    @Test
+    fun `trusted widget gets transport not library access`() {
+        assertTrue(widgetOnly("widget", "player", true, false, false))
+        assertFalse(widgetOnly("widget", "player", false, false, false))
+        assertFalse(widgetOnly("player", "player", true, false, false))
+        assertFalse(widgetOnly("android", "player", true, false, false))
+        assertFalse(widgetOnly("car", "player", true, true, false))
+    }
+
 
     @Test
     fun `own app and system media controllers are allowed`() {
