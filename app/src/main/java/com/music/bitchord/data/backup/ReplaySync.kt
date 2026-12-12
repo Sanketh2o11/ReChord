@@ -3,7 +3,7 @@ package com.music.bitchord.data.backup
 import android.content.Context
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.SearchHistory
+
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.data.stats.BucketMath
 import com.music.bitchord.data.stats.ListeningStats
@@ -218,12 +218,13 @@ object ReplaySync {
         val ownManifestFile = listing.manifests[deviceId]
         val ownManifest = ownManifestFile?.let { runCatching { readManifest(token, it) }.getOrNull() }
         if (SyncPlanner.supersededBy(me, ownManifest, ownManifestFile?.modifiedAt)) {
+            val localRevision = ListeningStats.revisionSnapshot()
             val unsynced = ListeningStats.exportAll().mapNotNull { month ->
                 val before = synced(context, month.month)
                 val left = if (before != null) BucketMath.minus(month, before) else month
                 left.takeUnless(BucketMath::isEmpty)
             }
-            ListeningStats.importAll(unsynced)
+            ListeningStats.importAll(unsynced, expectedRevision = localRevision)
             clearSynced(context)
             val name = "${me.deviceName.ifBlank { DriveBackup.deviceName() }} (2)"
             me = me.copy(deviceId = UUID.randomUUID().toString(), deviceName = name, adoptedManifestAt = null)
@@ -352,16 +353,18 @@ object ReplaySync {
         keepLocal: Boolean,
         onStep: (Step) -> Unit,
     ): Pair<DeviceIdentity, Backup.Summary> = withContext(Dispatchers.IO) {
+        val localRevision = ListeningStats.revisionSnapshot()
         val listing = Listing(DriveApi.listAll(token))
         val manifestFile = listing.manifests[device.deviceId] ?: error("That device is no longer in Google Drive")
         val manifest = readManifest(token, manifestFile)
         val files = listing.months[device.deviceId].orEmpty()
-        val months = manifest.months.keys.filter { it in files }.sorted()
+        require(files.keys.containsAll(manifest.months.keys)) { "Backup is missing listening history files" }
+        val months = manifest.months.keys.sorted()
 
         val remote = months.mapIndexed { index, month ->
             onStep(Step.Downloading(manifest.name, index, months.size))
             val bytes = gunzip(DriveApi.download(token, files.getValue(month).id))
-            month to BucketMath.decode(bytes)
+            month to BucketMath.decode(bytes).also { require(it.month == month) { "Backup month mismatch" } }
         }.toMap()
         onStep(Step.Restoring)
 
@@ -380,9 +383,7 @@ object ReplaySync {
                 else -> a ?: b!!
             }
         }
-        ListeningStats.importAll(combined)
-        AppSettings.importPrefs(manifest.settings.mapValues { it.value.decoded() })
-        SearchHistory.reload()
+        Backup.restore(combined, manifest.settings, expectedRevision = localRevision)
 
         // What is in Drive for this partition is exactly what came down, so
         // the next sync uploads only what this phone adds to it.

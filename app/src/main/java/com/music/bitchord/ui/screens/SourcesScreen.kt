@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -401,8 +402,11 @@ private fun RemoteLibrarySection(
     onTest: suspend () -> Result<Unit>,
     onDisconnect: () -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val resourceLocale = LocalConfiguration.current.locales[0]
+    val connectedMessage = stringResource(R.string.connected)
+    val failedMessage = stringResource(R.string.failed)
+    val testFailedTemplate = stringResource(testFailedRes)
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
     SettingsGroup(header = title, footer = description) {
@@ -424,13 +428,10 @@ private fun RemoteLibrarySection(
                     scope.launch {
                         onTest().fold(
                             onSuccess = {
-                                testResult = context.getString(R.string.connected)
+                                testResult = connectedMessage
                             },
                             onFailure = {
-                                testResult = context.getString(
-                                    testFailedRes,
-                                    it.message ?: context.getString(R.string.failed),
-                                )
+                                testResult = testFailedTemplate.format(resourceLocale, it.message ?: failedMessage)
                             },
                         )
                         testing = false

@@ -1600,7 +1600,8 @@
     <string name="replay_year_opener_end">в ReChord</string>
     <string name="replay_year_opener_detail">Давайте вспомним, что вы слушали.</string>
     <string name="replay_year_minutes_start">В этом году вы слушали музыку</string>
-    <plurals name="replay_year_minutes_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_minutes_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">минуту</item>
         <item quantity="few">минуты</item>
         <item quantity="many">минут</item>
@@ -1639,19 +1640,22 @@
     <string name="replay_year_albums">Альбомы, в которых вы жили</string>
     <string name="replay_year_months">Ваш год по месяцам</string>
     <string name="replay_year_discovery_start">В этом году вы открыли для себя</string>
-    <plurals name="replay_year_songs_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_songs_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">песню</item>
         <item quantity="few">песни</item>
         <item quantity="many">песен</item>
         <item quantity="other">песни</item>
     </plurals>
-    <plurals name="replay_year_artists_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_artists_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">исполнителя</item>
         <item quantity="few">исполнителей</item>
         <item quantity="many">исполнителей</item>
         <item quantity="other">исполнителя</item>
     </plurals>
-    <plurals name="replay_year_albums_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_albums_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">альбом</item>
         <item quantity="few">альбома</item>
         <item quantity="many">альбомов</item>

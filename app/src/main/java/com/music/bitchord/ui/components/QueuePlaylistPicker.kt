@@ -7,7 +7,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.model.Song
@@ -29,7 +31,10 @@ fun QueuePlaylistPicker(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resourceLocale = LocalConfiguration.current.locales[0]
     val selected = remember { songs.toList() }
+    val queuePlaylistAddedTemplate = stringResource(R.string.queue_playlist_added)
+    val queuePlaylistPartialTemplate = stringResource(R.string.queue_playlist_partial)
     val device = remember { selected.isNotEmpty() && selected.all(::usesDevicePlaylist) }
     val compatible = remember { if (device) selected else selected.filterNot(::usesDevicePlaylist) }
     val incompatible = selected.size - compatible.size
@@ -45,11 +50,11 @@ fun QueuePlaylistPicker(
     val complete: (Int, Int, Int) -> Unit = { added, alreadyThere, failed ->
         if (!finished) {
             finished = true
-            val base = context.getString(R.string.queue_playlist_added, added, selected.size)
+            val base = queuePlaylistAddedTemplate.format(resourceLocale, added, selected.size)
             onNotice(
-                if (incompatible == 0 && alreadyThere == 0 && failed == 0) base else context.getString(
-                    R.string.queue_playlist_partial, base, incompatible, alreadyThere, failed,
-                ),
+                if (incompatible == 0 && alreadyThere == 0 && failed == 0) base else {
+                    queuePlaylistPartialTemplate.format(resourceLocale, base, incompatible, alreadyThere, failed)
+                },
             )
             onComplete()
         }

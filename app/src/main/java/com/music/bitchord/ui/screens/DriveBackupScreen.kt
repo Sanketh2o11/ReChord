@@ -93,6 +93,7 @@ fun DriveBackupScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val unknownErrorMessage = stringResource(R.string.unknown_error)
     val scope = rememberCoroutineScope()
     val settings by DriveBackup.settings.collectAsStateWithLifecycle()
     val progress by DriveBackup.progress.collectAsStateWithLifecycle()
@@ -131,10 +132,10 @@ fun DriveBackupScreen(
                 throw e
             } catch (e: ApiException) {
                 if (e.statusCode != CommonStatusCodes.CANCELED) {
-                    connectError = e.message ?: context.getString(R.string.unknown_error)
+                    connectError = e.message ?: unknownErrorMessage
                 }
             } catch (e: Exception) {
-                connectError = e.message ?: context.getString(R.string.unknown_error)
+                connectError = e.message ?: unknownErrorMessage
             }
         }
     }
@@ -156,7 +157,7 @@ fun DriveBackupScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                connectError = e.message ?: context.getString(R.string.unknown_error)
+                connectError = e.message ?: unknownErrorMessage
             }
         }
     }

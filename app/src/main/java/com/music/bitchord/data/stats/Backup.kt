@@ -10,7 +10,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -125,23 +124,39 @@ object Backup {
      */
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun readFrom(input: InputStream): Summary = withContext(Dispatchers.IO) {
-        val file = runCatching { json.decodeFromStream(BackupFile.serializer(), input) }
-            .getOrElse { error("That doesn't look like a ReChord backup") }
-        require(file.app == APP_TAG) { "That backup is from another app" }
-        require(file.version <= SCHEMA_VERSION) {
-            "That backup was written by a newer version of ReChord"
-        }
-
-        ListeningStats.importAll(file.listening)
-        AppSettings.importPrefs(file.settings.mapValues { it.value.decoded() })
-        // Shares AppSettings' preference file, so it has already been
-        // overwritten by the line above — it just doesn't know yet.
-        SearchHistory.reload()
+        val file = BackupValidation.decode(input)
+        restore(file.listening, file.settings)
         Summary(
             months = file.listening.size,
             settings = file.settings.size,
             from = file.versionName,
             at = file.exportedAt,
+        )
+    }
+
+    internal suspend fun restore(
+        buckets: List<StoredBucket>,
+        settings: Map<String, PrefValue>,
+        expectedRevision: Long = ListeningStats.revisionSnapshot(),
+    ) {
+        val restoredSettings = settings.mapValues { it.value.decoded() }
+        // Check existing preference types while everything is still untouched.
+        AppSettings.validateImportPrefs(restoredSettings)
+        var previousSettings: Map<String, Any?>? = null
+        ListeningStats.importAllAtomically(
+            buckets = buckets,
+            applySettings = {
+                previousSettings = AppSettings.exportPrefs()
+                AppSettings.importPrefs(restoredSettings)
+                // Shares AppSettings' preference file, so it has already been
+                // overwritten by the line above — it just doesn't know yet.
+                SearchHistory.reload()
+            },
+            rollbackSettings = {
+                previousSettings?.let { AppSettings.importPrefs(it) }
+                SearchHistory.reload()
+            },
+            expectedRevision = expectedRevision,
         )
     }
 
@@ -153,14 +168,14 @@ object Backup {
         val at: String,
     )
 
-    private const val APP_TAG = "bitchord"
+    internal const val APP_TAG = "bitchord"
 
     /**
      * Bump when the shape below stops being readable by an older build. A file
      * from a *newer* schema is refused rather than partially read; one from an
      * older schema is read as-is, since every field has a default.
      */
-    private const val SCHEMA_VERSION = 1
+    internal const val SCHEMA_VERSION = 1
 
     @Serializable
     data class BackupFile(
@@ -180,14 +195,30 @@ object Backup {
         val value: String? = null,
         val values: List<String> = emptyList(),
     ) {
-        fun decoded(): Any? = when (type) {
-            BOOLEAN -> value?.toBooleanStrictOrNull()
-            INT -> value?.toIntOrNull()
-            LONG -> value?.toLongOrNull()
-            FLOAT -> value?.toFloatOrNull()
-            STRING -> value
-            STRING_SET -> values.toSet()
-            else -> null
+        fun decoded(): Any = when (type) {
+            BOOLEAN -> scalarValue()?.toBooleanStrictOrNull()
+                ?: invalid("boolean")
+            INT -> scalarValue()?.toIntOrNull()
+                ?: invalid("integer")
+            LONG -> scalarValue()?.toLongOrNull()
+                ?: invalid("long")
+            FLOAT -> scalarValue()?.toFloatOrNull()?.takeIf { it.isFinite() }
+                ?: invalid("float")
+            STRING -> scalarValue()
+                ?: invalid("string")
+            STRING_SET -> {
+                require(value == null) { "That backup contains a mismatched string-set preference" }
+                values.toSet()
+            }
+            else -> throw IllegalArgumentException("That backup contains an unknown preference type")
+        }
+
+        private fun invalid(kind: String): Nothing =
+            throw IllegalArgumentException("That backup contains an invalid $kind preference")
+
+        private fun scalarValue(): String? {
+            require(values.isEmpty()) { "That backup contains a mismatched preference payload" }
+            return value
         }
 
         companion object {

@@ -1566,7 +1566,8 @@
     <string name="replay_year_opener_end"></string>
     <string name="replay_year_opener_detail">आइए देखें कि आपने क्या-क्या सुना।</string>
     <string name="replay_year_minutes_start">इस साल आपने संगीत सुना</string>
-    <plurals name="replay_year_minutes_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_minutes_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">मिनट</item>
         <item quantity="other">मिनट</item>
     </plurals>
@@ -1601,15 +1602,18 @@
     <string name="replay_year_albums">वे एल्बम जिनमें आप रमे रहे</string>
     <string name="replay_year_months">आपका साल, महीने दर महीने</string>
     <string name="replay_year_discovery_start">इस साल आपने खोजे</string>
-    <plurals name="replay_year_songs_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_songs_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">गाना</item>
         <item quantity="other">गाने</item>
     </plurals>
-    <plurals name="replay_year_artists_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_artists_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">कलाकार</item>
         <item quantity="other">कलाकार</item>
     </plurals>
-    <plurals name="replay_year_albums_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_albums_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">एल्बम</item>
         <item quantity="other">एल्बम</item>
     </plurals>

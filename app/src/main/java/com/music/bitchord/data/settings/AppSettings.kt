@@ -2323,33 +2323,82 @@ object AppSettings {
     }
 
     /**
+     * Checks the incoming values before any part of a restore is written.
+     *
+     * A key already present on this device carries its runtime preference type;
+     * accepting a different type would only move the failure to a later
+     * `getBoolean`/`getFloat` call. Keys not yet present remain forward-compatible
+     * and are stored as the type carried by the backup.
+     */
+    internal fun validateImportPrefs(values: Map<String, Any?>) {
+        check(this::prefs.isInitialized) { "App settings are not initialized" }
+        val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+        val current = prefs.all
+        incoming.forEach { (key, value) ->
+            val incomingType = preferenceType(key, value)
+            val currentValue = current[key] ?: return@forEach
+            val currentType = preferenceType(key, currentValue)
+            require(incomingType == currentType) {
+                "That backup has a mismatched type for preference '$key'"
+            }
+        }
+    }
+
+    /**
      * Replaces the preference file with [values] and re-reads it.
      *
      * A replace, not a merge: a partial restore leaves a device holding half of
      * one configuration and half of another, which is the one outcome nobody
-     * asked for. Keys in [SECRETS] survive untouched — they were never in the
-     * file being restored from, and clearing them would sign the user out of
-     * services the backup has nothing to say about.
+     * asked for. Keys in [SECRETS] and [DEVICE_LOCAL] survive untouched. The
+     * synchronous commit result is checked, and a failed write or reload puts
+     * the exact previous preference file back before the error is returned.
      */
     fun importPrefs(values: Map<String, Any?>) {
-        if (!this::prefs.isInitialized) return
-        val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
-        prefs.edit().apply {
-            clear()
-            val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
-            (kept + incoming).forEach { (key, value) ->
-                when (value) {
-                    is Boolean -> putBoolean(key, value)
-                    is Int -> putInt(key, value)
-                    is Long -> putLong(key, value)
-                    is Float -> putFloat(key, value)
-                    is String -> putString(key, value)
-                    is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
-                    else -> Unit
+        check(this::prefs.isInitialized) { "App settings are not initialized" }
+        validateImportPrefs(values)
+        val previous = prefs.all
+        val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+        val kept = previous.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
+        try {
+            replacePreferenceFile(kept + incoming)
+            reload()
+        } catch (failure: Throwable) {
+            runCatching { replacePreferenceFile(previous) }.onFailure(failure::addSuppressed)
+            runCatching { reload() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
+    }
+
+    private fun preferenceType(key: String, value: Any?): String = when (value) {
+        is Boolean -> "boolean"
+        is Int -> "int"
+        is Long -> "long"
+        is Float -> "float"
+        is String -> "string"
+        is Set<*> -> {
+            require(value.all { it is String }) { "Preference '$key' is not a string set" }
+            "stringSet"
+        }
+        else -> throw IllegalArgumentException("Unsupported value for preference '$key'")
+    }
+
+    private fun replacePreferenceFile(values: Map<String, Any?>) {
+        val editor = prefs.edit().clear()
+        values.forEach { (key, value) ->
+            when (value) {
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is String -> editor.putString(key, value)
+                is Set<*> -> {
+                    require(value.all { it is String }) { "Preference '$key' is not a string set" }
+                    editor.putStringSet(key, value.filterIsInstance<String>().toSet())
                 }
+                else -> throw IllegalArgumentException("Unsupported value for preference '$key'")
             }
-        }.apply()
-        reload()
+        }
+        check(editor.commit()) { "Couldn't persist restored settings" }
     }
 
     /**

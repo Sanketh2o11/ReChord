@@ -551,6 +551,8 @@ private fun ColumnScope.Intro(summary: ReplaySummary, headline: List<HeadlineRun
 @Composable
 private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineRun>) {
     val context = LocalContext.current
+    val hoursAcross = stringResource(R.string.replay_hours_across, grouped(summary.hours))
+    val across = stringResource(R.string.replay_across)
     Headline(headline)
     Spacer(Modifier.weight(1f))
     ArtworkCollage(summary)
@@ -562,9 +564,9 @@ private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineR
         // only figure worth restating.
         text = buildString {
             if (summary.hours >= 1) {
-                append(context.getString(R.string.replay_hours_across, grouped(summary.hours)))
+                append(hoursAcross)
             } else {
-                append(context.getString(R.string.replay_across))
+                append(across)
                 append(" ")
             }
             // Add a comma+space separator between the hours and the track count

@@ -52,14 +52,21 @@ jobs:
           adb install app/build/outputs/apk/prod/debug/*x86_64*.apk
           pkg=io.github.sanketh2o11.rechord
           adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
-          for sample in 1 2 3; do
-            sleep 15
+          visible=false
+          for sample in 1 2 3 4; do
+            sleep 8
+            xml="screen-$sample.xml"
+            if timeout 20 adb shell uiautomator dump "/sdcard/$xml" &&
+               adb pull "/sdcard/$xml" "$xml" &&
+               python3 -c 'import sys, xml.etree.ElementTree as ET; sys.exit(not any(n.get("package")==sys.argv[2] and "ReChord" in n.get("text", "") for n in ET.parse(sys.argv[1]).iter("node")))' "$xml" "$pkg"; then
+              visible=true
+            fi
             adb exec-out screencap -p > "launch-$sample.png"
-            adb shell uiautomator dump /sdcard/qa.xml && adb pull /sdcard/qa.xml "screen-$sample.xml"
+            if [[ "$visible" == true ]]; then break; fi
           done
-          python3 -c 'import xml.etree.ElementTree as ET; assert any(n.get("package")=="io.github.sanketh2o11.rechord" and n.get("text") for n in ET.parse("screen-3.xml").iter("node"))'
           adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$pkg"
           timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
+          test "$visible" = true
       - if: always()
         uses: actions/upload-artifact@v4
         with:

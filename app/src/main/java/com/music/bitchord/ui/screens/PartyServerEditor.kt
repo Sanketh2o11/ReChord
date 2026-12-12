@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val resourceLocale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val customServer by ListenTogether.customServerUrl.collectAsStateWithLifecycle()
     val party by ListenTogether.state.collectAsStateWithLifecycle()
@@ -49,13 +51,22 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
     // one of them has run — the card shows its description then.
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val validationResult = ListenTogether.parseAndNormalizeServerUrl(input)
+    val validationErrorRes = (validationResult as? ServerUrlValidationResult.Invalid)?.error?.toMessageRes()
+    val validationErrorMessage = if (validationErrorRes != null) stringResource(validationErrorRes) else null
+    val switchedToDefaultMessage = stringResource(R.string.listen_together_switched_to_default)
+    val customConnectedMessage = stringResource(R.string.listen_together_custom_server_connected)
+    val customFallbackMessage = stringResource(R.string.listen_together_custom_server_unreachable_fallback)
+    val allOfflineMessage = stringResource(R.string.listen_together_status_all_offline)
+    val serverOfflineMessage = stringResource(R.string.listen_together_server_offline)
+    val serverOnlineTemplate = stringResource(R.string.listen_together_server_online)
 
     val save: () -> Unit = {
-        when (val validation = ListenTogether.parseAndNormalizeServerUrl(input)) {
+        when (val validation = validationResult) {
             // In the card, where the address being complained about still is. A
             // toast over a dialog is a sentence about a field it is covering.
             is ServerUrlValidationResult.Invalid ->
-                status = context.getString(validation.error.toMessageRes()) to false
+                status = validationErrorMessage.orEmpty() to false
 
             is ServerUrlValidationResult.Valid -> {
                 busy = true
@@ -63,23 +74,23 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
                 scope.launch {
                     val resolved = ListenTogether.setCustomServerUrl(validation.normalizedUrl)
                     busy = false
-                    val messageRes = when (resolved) {
+                    val message = when (resolved) {
                         is ServerConnectionState.CustomOnline ->
-                            R.string.listen_together_custom_server_connected
+                            customConnectedMessage
                         is ServerConnectionState.CustomFallback ->
-                            R.string.listen_together_custom_server_unreachable_fallback
+                            customFallbackMessage
                         is ServerConnectionState.DefaultOnline ->
-                            R.string.listen_together_switched_to_default
+                            switchedToDefaultMessage
                         is ServerConnectionState.Offline ->
                             if (ListenTogether.customServerUrl.value.isNotBlank()) {
-                                R.string.listen_together_status_all_offline
+                                allOfflineMessage
                             } else {
-                                R.string.listen_together_server_offline
+                                serverOfflineMessage
                             }
                         ServerConnectionState.Checking -> null
                     }
-                    if (messageRes != null) {
-                        Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
+                    if (message != null) {
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     }
                     onDismiss()
                 }
@@ -95,7 +106,7 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
             busy = false
             Toast.makeText(
                 context,
-                context.getString(R.string.listen_together_switched_to_default),
+                switchedToDefaultMessage,
                 Toast.LENGTH_SHORT,
             ).show()
             onDismiss()
@@ -123,9 +134,9 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
         testing = busy,
         canSubmit = input.isNotBlank(),
         onTest = {
-            when (val validation = ListenTogether.parseAndNormalizeServerUrl(input)) {
+            when (val validation = validationResult) {
                 is ServerUrlValidationResult.Invalid ->
-                    status = context.getString(validation.error.toMessageRes()) to false
+                    status = validationErrorMessage.orEmpty() to false
 
                 is ServerUrlValidationResult.Valid -> {
                     busy = true
@@ -136,9 +147,9 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
                             SERVER_PROBE_TIMEOUT_MS,
                         )
                         status = if (probe.isOnline) {
-                            context.getString(R.string.listen_together_server_online, probe.latencyMs) to true
+                            serverOnlineTemplate.format(resourceLocale, probe.latencyMs) to true
                         } else {
-                            context.getString(R.string.listen_together_server_offline) to false
+                            serverOfflineMessage to false
                         }
                         busy = false
                     }

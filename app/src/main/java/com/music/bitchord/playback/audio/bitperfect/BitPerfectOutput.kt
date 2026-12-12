@@ -10,6 +10,7 @@
 package com.music.bitchord.playback.audio.bitperfect
 
 import android.content.Context
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.util.Log
@@ -206,7 +207,7 @@ internal object BitPerfectOutput {
             return false
         }
         val usbOutput = context.getSystemService(AudioManager::class.java)
-            ?.let(MixerTransport::usbDevice) != null
+            ?.usbOutputDevice() != null
         if (usbOutput) directReleasedAtMs = 0L
         return !usbOutput
     }
@@ -349,7 +350,7 @@ internal object BitPerfectOutput {
         val mode = AppSettings.bitPerfectMode.value
         val deviceId = when (mode) {
             BitPerfectMode.USB_ANDROID ->
-                context.getSystemService(AudioManager::class.java)?.let(MixerTransport::usbDevice)?.id ?: NO_DEVICE
+                context.getSystemService(AudioManager::class.java)?.usbOutputDevice()?.id ?: NO_DEVICE
             BitPerfectMode.USB_DIRECT ->
                 UsbDirectDevices.manager(context)?.let(UsbDirectDevices::audioDevice)?.deviceId ?: NO_DEVICE
             else -> NO_DEVICE
@@ -376,6 +377,12 @@ internal object BitPerfectOutput {
 
     private fun failureScope(mode: BitPerfectMode, deviceId: Int): String =
         "$mode/$deviceId/${AppSettings.convertForLimitedDac.value}"
+
+    /** USB routing is available from API 23; keep this lookup outside the API-34 transport class. */
+    private fun AudioManager.usbOutputDevice(): AudioDeviceInfo? =
+        getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+        }
 
     private fun key(mode: BitPerfectMode, deviceId: Int, rate: Int, channels: Int, bits: Int) =
         "$mode/$deviceId/$rate/$channels/$bits"
