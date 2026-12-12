@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 104" width="832" height="832">
+<title>ReChord</title>
+<rect width="104" height="104" rx="26" fill="#101526"/>
+<path fill="#80ffda" d="M32 68V28Q32 20 40 20H61A22 22 0 0 1 70 62L87 85H68L46 54V50H61A8 8 0 0 0 61 34H46V73C46 91 15 96 15 80C15 71 25 67 32 68Z"/>
+<circle cx="60" cy="42" r="4.6" fill="#ff8875"/>
+</svg>
