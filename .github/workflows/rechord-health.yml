@@ -1,0 +1,66 @@
+name: ReChord health
+on:
+  push:
+    branches: [qa/rechord-health]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [baseline, candidate, package, lint, device]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.suite == 'baseline' && '6db5543d30d3abdd2341613fd9c865bd2614aa0f' || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: git rev-parse HEAD && python3 tools/check_rechord.py
+      - if: matrix.suite == 'baseline' || matrix.suite == 'candidate'
+        run: bash gradlew --continue :app:testProdReleaseUnitTest :shared:jvmTest :sharedUi:jvmTest :tv:testProdReleaseUnitTest -Pbitchord.bundleWear=false --max-workers=2
+      - if: matrix.suite == 'lint'
+        run: bash gradlew :app:lintProdRelease -Pbitchord.bundleWear=false --max-workers=2
+      - if: matrix.suite == 'package'
+        run: |
+          bash gradlew :app:assembleProdRelease -Pbitchord.bundleWear=false --max-workers=2
+          cp app/build/outputs/apk/prod/release/*arm64-v8a*.apk qa.apk
+          unzip -p qa.apk 'assets/composeResources/*/drawable/ic_logo.xml' | cmp - sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml
+          for f in Logo.svg LogoTransparent.svg; do unzip -p qa.apk assets/$f | cmp - app/src/main/assets/$f; done
+          sha256sum qa.apk
+      - if: matrix.suite == 'device'
+        run: |
+          bash gradlew :app:assembleProdDebug :app:assembleProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
+          sudo setfacl -m u:"$USER":rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "$image"
+          printf 'no\n' | avdmanager create avd -n qa -k "$image"
+          emulator @qa -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install app/build/outputs/apk/prod/debug/*x86_64*.apk
+          pkg=io.github.sanketh2o11.rechord
+          adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+          sleep 10
+          adb exec-out screencap -p > launch.png
+          adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$pkg"
+          timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-${{ matrix.suite }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            */build/test-results/**/*.xml
+            app/build/outputs/androidTest-results/**/*.xml
+            app/build/reports/lint-results*.xml
+            launch.png
+            emulator.log
+            qa.apk

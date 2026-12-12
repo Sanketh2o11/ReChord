@@ -10,4 +10,11 @@ for mod in ['app','wearos','tv']:
    assert not re.search(r'\bBitChord\b',''.join(e.itertext())),(p,e.get('name'))
 assert 'Sanketh2o11/ReChord/releases/latest' in next(P('app/src').rglob('AppUpdateChecker.kt')).read_text()
 assert P('docs/rechord-banner.png').is_file()
-print('PASS Android identity, strings, update feed, banner')
+# Home uses Compose resources, not the similarly named Android drawable.
+mark = next(ET.parse('docs/rechord.svg').iter('{http://www.w3.org/2000/svg}path')).attrib['d']
+for asset in ['sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml',
+              'app/src/main/res/drawable/ic_logo.xml', 'wearos/src/main/res/drawable/ic_logo.xml',
+              'wearos/src/main/res/drawable/ic_notification.xml',
+              'app/src/main/assets/Logo.svg', 'app/src/main/assets/LogoTransparent.svg']:
+    assert any(mark in node.attrib.values() for node in ET.parse(asset).findall('.//{*}path')), asset
+print('PASS Android identity, strings, update feed, banner and logo paths')
