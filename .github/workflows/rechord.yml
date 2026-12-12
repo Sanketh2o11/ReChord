@@ -1,0 +1,56 @@
+name: ReChord Android
+on:
+  push:
+    branches: [rechord]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: python3 tools/check_rechord.py
+      - name: Test controller policy and assemble
+        run: bash gradlew :app:testProdDebugUnitTest --tests '*MediaSessionAuthorizationTest' :app:assembleProdDebug --max-workers=2
+      - name: Verify ARM64 APK
+        run: |
+          set -eu
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp app/build/outputs/apk/prod/debug/*arm64-v8a*.apk ReChord-arm64.apk
+          "$tools/apksigner" verify --print-certs ReChord-arm64.apk
+          "$tools/aapt" dump badging ReChord-arm64.apk > badging.txt
+          grep "^package: name='io.github.sanketh2o11.rechord'" badging.txt
+          apkanalyzer manifest print ReChord-arm64.apk > manifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          a = '{http://schemas.android.com/apk/res/android}'
+          app = ET.parse('manifest.xml').getroot().find('application')
+          activities = {x.get(a+'name') for x in app.findall('activity') if x.get(a+'enabled') != 'false'}
+          for x in list(app.findall('activity')) + list(app.findall('activity-alias')):
+              if x.get(a+'enabled') == 'false' or x.get(a+'exported') != 'true':
+                  continue
+              if x.get(a+'targetActivity', x.get(a+'name')) not in activities:
+                  continue
+              for f in x.findall('intent-filter'):
+                  if (any(i.get(a+'name') == 'android.intent.action.MAIN' for i in f.findall('action')) and
+                      any(i.get(a+'name') == 'android.intent.category.LAUNCHER' for i in f.findall('category'))):
+                      print('Launcher:', x.get(a+'name'))
+                      raise SystemExit(0)
+          raise SystemExit('Missing enabled launcher')
+          PY
+          grep "^application-label:'ReChord'" badging.txt
+          grep "^native-code:.*arm64-v8a" badging.txt
+          sha256sum ReChord-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReChord-arm64
+          path: ReChord-arm64.apk
+          if-no-files-found: error
+          retention-days: 7

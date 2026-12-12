@@ -50,7 +50,7 @@ import java.util.concurrent.TimeUnit
  * `WWW-Authenticate: BitChord`. Other addons never see the token. Even when
  * they do, a proof is bound to one host, so it cannot be replayed to another.
  *
- * Wire format: "Addon auth" in the BitChord addon docs, protocol version 1.
+ * Wire format: "Addon auth" in the ReChord addon docs, protocol version 1.
  */
 object AddonAuth {
     const val TOKEN_HEADER = "X-BitChord-Token"
@@ -158,7 +158,7 @@ object AddonAuth {
                 drop(current)
             }
         }
-        throw AddonException("BitChord couldn't use this device's secure key store")
+        throw AddonException("ReChord couldn't use this device's secure key store")
     }
 
     /**
@@ -330,7 +330,7 @@ object AddonAuth {
                     // Fixable by updating rather than waiting: check again soon after.
                     val backoff = if (error?.error == "outdated_app") TRANSIENT_BACKOFF_MS else REFUSED_BACKOFF_MS
                     throw AttestRefused(
-                        "BitChord couldn't verify this device: " + (error?.message?.ifBlank { null } ?: "HTTP ${response.code}"),
+                        "ReChord couldn't verify this device: " + (error?.message?.ifBlank { null } ?: "HTTP ${response.code}"),
                         backoff,
                     )
                 }

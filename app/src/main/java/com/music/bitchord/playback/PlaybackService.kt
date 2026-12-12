@@ -9517,6 +9517,22 @@ class PlaybackService : MediaLibraryService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
+            if (widgetOnly(controller.packageName, packageName, controller.isTrusted,
+                    session.isAutomotiveController(controller), session.isAutoCompanionController(controller))) {
+                val widgetCommands = Player.Commands.Builder().addAll(
+                    Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_METADATA,
+                    Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
+                ).build()
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailablePlayerCommands(widgetCommands)
+                    .setAvailableSessionCommands(androidx.media3.session.SessionCommands.EMPTY)
+                    .setCustomLayout(emptyList())
+                    .setMediaButtonPreferences(emptyList())
+                    .build()
+            }
             if (!isControllerAllowed(
                     packageName = controller.packageName,
                     ownPackage = packageName,
@@ -10983,6 +10999,11 @@ private val TRUSTED_CONTROLLER_PACKAGES = setOf(
  * controllers may connect. A random installed app must not be able to browse
  * the library or send transport/custom commands.
  */
+internal fun widgetOnly(
+    packageName: String, ownPackage: String, trusted: Boolean,
+    automotive: Boolean, autoCompanion: Boolean,
+): Boolean = trusted && !isControllerAllowed(packageName, ownPackage, false, automotive, autoCompanion)
+
 internal fun isControllerAllowed(
     packageName: String,
     ownPackage: String,
