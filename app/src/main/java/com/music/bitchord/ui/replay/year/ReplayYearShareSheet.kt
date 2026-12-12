@@ -144,6 +144,7 @@ fun ReplayYearShareSheet(year: ReplayYear, slide: YearSlide, onDismiss: () -> Un
         Spacer(Modifier.height(22.dp))
 
         val ready = picture != null
+        val shareTitle = stringResource(R.string.share_your_replay)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ShareAction(
                 label = if (saved) stringResource(R.string.saved) else stringResource(R.string.save),
@@ -166,7 +167,7 @@ fun ReplayYearShareSheet(year: ReplayYear, slide: YearSlide, onDismiss: () -> Un
                 scope.launch {
                     val uri = cacheForSharing(context, image, fileName = "replay-year.png") ?: return@launch
                     context.startActivity(
-                        Intent.createChooser(sendIntent(uri), context.getString(R.string.share_your_replay)),
+                        Intent.createChooser(sendIntent(uri), shareTitle),
                     )
                     onDismiss()
                 }

@@ -357,6 +357,7 @@ internal fun AndroidLyricsShareSheet(
                         }
                     },
                 )
+                val shareTitle = stringResource(R.string.share_your_lyrics)
                 ShareAction(
                     label = stringResource(R.string.share),
                     icon = Icons.Rounded.IosShare,
@@ -378,7 +379,7 @@ internal fun AndroidLyricsShareSheet(
                                     saved = false
                                 } else {
                                     context.startActivity(
-                                        Intent.createChooser(send, context.getString(R.string.share_your_lyrics)),
+                                        Intent.createChooser(send, shareTitle),
                                     )
                                 }
                             }

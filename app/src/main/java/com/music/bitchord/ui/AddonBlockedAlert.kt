@@ -1,6 +1,8 @@
 package com.music.bitchord.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
@@ -25,8 +27,11 @@ fun AddonBlockedAlert(hazeState: HazeState, song: Song, onDismiss: () -> Unit) {
     val addon = SourceRegistry.parseTrackKey(song.videoId)
         ?.let { (configId, _) -> SourceRegistry.config(configId)?.displayName }
         ?: stringResource(R.string.search_source_addons)
-    val metered = AppSettings.meteredConnection.value == true
-    val chosen = if (metered) AppSettings.audioQualityCellular.value else AppSettings.audioQualityWifi.value
+    val meteredConnection by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+    val audioQualityCellular by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+    val audioQualityWifi by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
+    val metered = meteredConnection == true
+    val chosen = if (metered) audioQualityCellular else audioQualityWifi
     val message = if (chosen == AudioQuality.LOSSLESS) {
         stringResource(R.string.addon_blocked_watch, addon)
     } else {

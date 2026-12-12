@@ -35,7 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -461,8 +461,11 @@ fun ServerEditorHost(
     onSave: (List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val resourceLocale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
+    val connectedMessage = stringResource(R.string.connected)
+    val failedMessage = stringResource(R.string.failed)
+    val testFailedTemplate = stringResource(testFailedRes)
     val states = remember { fields.map { mutableStateOf(it.initial) } }
     var status by remember { mutableStateOf<String?>(null) }
     var statusIsGood by remember { mutableStateOf(false) }
@@ -491,14 +494,11 @@ fun ServerEditorHost(
             scope.launch {
                 onTest(values).fold(
                     onSuccess = {
-                        status = context.getString(R.string.connected)
+                        status = connectedMessage
                         statusIsGood = true
                     },
                     onFailure = {
-                        status = context.getString(
-                            testFailedRes,
-                            it.message ?: context.getString(R.string.failed),
-                        )
+                        status = testFailedTemplate.format(resourceLocale, it.message ?: failedMessage)
                         statusIsGood = false
                     },
                 )

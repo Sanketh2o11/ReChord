@@ -28,7 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -76,8 +76,13 @@ fun SpotifyImportAlert(
     onImported: (title: String, privacy: PlaylistPrivacy, songs: List<Song>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val resourceLocale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
+    val invalidLinkMessage = stringResource(R.string.spotify_import_invalid)
+    val fetchingMessage = stringResource(R.string.spotify_import_fetching)
+    val matchingTemplate = stringResource(R.string.spotify_import_matching)
+    val noMatchesMessage = stringResource(R.string.spotify_import_none)
+    val failedTemplate = stringResource(R.string.spotify_import_failed)
     var link by remember { mutableStateOf("") }
     var privacy by remember { mutableStateOf(PlaylistPrivacy.PRIVATE) }
     var selectedLanguage by remember { mutableStateOf("No Preference") }
@@ -90,7 +95,7 @@ fun SpotifyImportAlert(
     fun start() {
         val id = SpotifyImporter.extractPlaylistId(link)
         if (id == null) {
-            status = context.getString(R.string.spotify_import_invalid)
+            status = invalidLinkMessage
             failed = true
             return
         }
@@ -101,20 +106,20 @@ fun SpotifyImportAlert(
         }
         working = true
         failed = false
-        status = context.getString(R.string.spotify_import_fetching)
+        status = fetchingMessage
         scope.launch {
             try {
                 val (name, tracks) = SpotifyImporter.fetchPlaylistTracks(id)
                 val (songs, missed) = SpotifyImporter.resolveToSongs(tracks, effectiveLanguage) { done, total ->
-                    status = context.getString(R.string.spotify_import_matching, done, total)
+                    status = matchingTemplate.format(resourceLocale, done, total)
                 }
-                if (songs.isEmpty()) error(context.getString(R.string.spotify_import_none))
+                if (songs.isEmpty()) error(noMatchesMessage)
                 onImported(name, privacy, songs)
                 if (missed.isEmpty()) onDismiss() else unmatched = missed
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status = context.getString(R.string.spotify_import_failed, e.message.orEmpty())
+                status = failedTemplate.format(resourceLocale, e.message.orEmpty())
                 failed = true
             }
             working = false

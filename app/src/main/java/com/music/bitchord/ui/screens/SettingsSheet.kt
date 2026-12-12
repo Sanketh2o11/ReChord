@@ -126,6 +126,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -230,6 +231,15 @@ fun SettingsScreen(
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resourceLocale = LocalConfiguration.current.locales[0]
+    val exportSucceededTemplate = stringResource(R.string.export_succeeded)
+    val exportFailedTemplate = stringResource(R.string.export_failed)
+    val importSucceededTemplate = stringResource(R.string.import_succeeded)
+    val importFailedTemplate = stringResource(R.string.import_failed)
+    val unknownErrorMessage = stringResource(R.string.unknown_error)
+    val imageCacheClearedMessage = stringResource(R.string.image_cache_cleared)
+    val songCacheClearedMessage = stringResource(R.string.song_cache_cleared)
+    val loginFailedMessage = stringResource(R.string.login_failed)
 
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
@@ -392,10 +402,10 @@ fun SettingsScreen(
         backupScope.launch {
             exportStatus = Backup.exportTo(context, target).fold(
                 onSuccess = { months ->
-                    context.getString(R.string.export_succeeded, context.countOfMonths(months))
+                    exportSucceededTemplate.format(resourceLocale, context.countOfMonths(months))
                 },
                 onFailure = {
-                    context.getString(R.string.export_failed, it.message ?: context.getString(R.string.unknown_error))
+                    exportFailedTemplate.format(resourceLocale, it.message ?: unknownErrorMessage)
                 },
             )
         }
@@ -407,10 +417,10 @@ fun SettingsScreen(
         backupScope.launch {
             importStatus = Backup.importFrom(context, source).fold(
                 onSuccess = {
-                    context.getString(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
+                    importSucceededTemplate.format(resourceLocale, context.countOfMonths(it.months), it.from)
                 },
                 onFailure = {
-                    context.getString(R.string.import_failed, it.message ?: context.getString(R.string.unknown_error))
+                    importFailedTemplate.format(resourceLocale, it.message ?: unknownErrorMessage)
                 },
             )
         }
@@ -1619,7 +1629,7 @@ fun SettingsScreen(
                         val loader = SingletonImageLoader.get(context)
                         loader.memoryCache?.clear()
                         loader.diskCache?.clear()
-                        Toast.makeText(context, context.getString(R.string.image_cache_cleared), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, imageCacheClearedMessage, Toast.LENGTH_SHORT).show()
                     },
                 )
             }
@@ -1993,7 +2003,7 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     confirmClearSongCache = false
                     AudioCache.clear {
-                        Toast.makeText(context, context.getString(R.string.song_cache_cleared), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, songCacheClearedMessage, Toast.LENGTH_SHORT).show()
                     }
                 }) {
                     Text(stringResource(R.string.clear))
@@ -2201,10 +2211,10 @@ fun SettingsScreen(
                                         showLastfmLoginDialog = false
                                     }
                                     .onFailure { e ->
-                                        lastfmError = e.message ?: context.getString(R.string.login_failed)
+                                        lastfmError = e.message ?: loginFailedMessage
                                     }
                             } catch (e: Exception) {
-                                lastfmError = e.message ?: context.getString(R.string.login_failed)
+                                lastfmError = e.message ?: loginFailedMessage
                             } finally {
                                 lastfmLoading = false
                             }

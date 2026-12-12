@@ -168,6 +168,7 @@ fun ReplayShareSheet(
         // appear a second after the sheet does are buttons that get tapped at
         // exactly the moment they move.
         val ready = poster != null
+        val shareTitle = stringResource(R.string.share_your_replay)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ShareAction(
                 label = if (saved) stringResource(R.string.saved) else stringResource(R.string.save),
@@ -190,7 +191,7 @@ fun ReplayShareSheet(
                 scope.launch {
                     val uri = cacheForSharing(context, image) ?: return@launch
                     context.startActivity(
-                        Intent.createChooser(sendIntent(uri), context.getString(R.string.share_your_replay)),
+                        Intent.createChooser(sendIntent(uri), shareTitle),
                     )
                     onDismiss()
                 }

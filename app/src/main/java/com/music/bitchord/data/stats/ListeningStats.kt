@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -21,6 +22,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Locale
+import java.util.UUID
 
 /**
  * What this device has listened to, kept on this device.
@@ -90,6 +92,8 @@ object ListeningStats {
      */
     private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()
+    // A queued write from before a restore must never overwrite a restored month.
+    private var restoreGeneration = 0L
 
     /**
      * Bumped by every completed write and every import, so [summary] can tell
@@ -97,6 +101,9 @@ object ListeningStats {
      */
     @Volatile
     private var version = 0L
+
+    /** Changes to listening data, independent of whether a write has reached disk. */
+    private var dataRevision = 0L
 
     /** The last summary handed out, and what it was computed from. */
     private var cached: Cached? = null
@@ -238,6 +245,7 @@ object ListeningStats {
             val day = at.dayOfMonth
             bucket.days[day] = (bucket.days[day] ?: 0L) + playedMs
             dirty = true
+            dataRevision++
         }
     }
 
@@ -249,22 +257,29 @@ object ListeningStats {
      * than re-serialising a month every time a track ticks over.
      */
     fun flush() {
-        pending()?.let { (key, snapshot) -> writer.launch { write(key, snapshot) } }
+        pending()?.let { (key, snapshot, generation) -> writer.launch { writeInBackground(key, snapshot, generation) } }
     }
 
     /** As [flush], for a caller that is about to read back what it wrote. */
     private suspend fun flushAndAwait() {
-        pending()?.let { (key, snapshot) -> writer.launch { write(key, snapshot) }.join() }
+        pending()?.let { (key, snapshot, generation) ->
+            try {
+                write(key, snapshot, generation)
+            } catch (failure: Throwable) {
+                synchronized(lock) { if (open?.key == key) dirty = true }
+                throw failure
+            }
+        }
     }
 
     /** The open month as bytes-to-be, or null when nothing has changed. */
-    private fun pending(): Pair<String, StoredBucket>? {
+    private fun pending(): Triple<String, StoredBucket, Long>? {
         if (!ready) return null
         return synchronized(lock) {
             if (!dirty) return null
             val bucket = open ?: return null
             dirty = false
-            bucket.key to bucket.snapshot()
+            Triple(bucket.key, bucket.snapshot(), restoreGeneration)
         }
     }
 
@@ -280,19 +295,26 @@ object ListeningStats {
      * Written aside and renamed, so a kill mid-write leaves the previous
      * month rather than a truncated one.
      */
-    private suspend fun write(key: String, snapshot: StoredBucket) = writeLock.withLock {
-        runCatching {
-            directory.mkdirs()
-            val file = File(directory, "$key.json")
-            val temporary = File(directory, "$key.json.tmp")
-            temporary.writeText(json.encodeToString(StoredBucket.serializer(), snapshot))
-            if (!temporary.renameTo(file)) {
-                // renameTo will not replace on some filesystems; the delete is
-                // the only thing standing between that and a .tmp per flush.
-                if (file.delete() && temporary.renameTo(file)) Unit else temporary.delete()
-            }
-            version++
-        }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
+    private suspend fun writeInBackground(key: String, snapshot: StoredBucket, generation: Long) {
+        try {
+            write(key, snapshot, generation)
+        } catch (failure: Throwable) {
+            synchronized(lock) { if (open?.key == key) dirty = true }
+            Log.w(TAG, "Could not write listening bucket $key", failure)
+        }
+    }
+
+    private suspend fun write(key: String, snapshot: StoredBucket, generation: Long) = writeLock.withLock {
+        if (generation != restoreGeneration) return@withLock
+        if (!directory.exists() && !directory.mkdirs()) error("Couldn't create listening history folder")
+        val file = File(directory, "$key.json")
+        val temporary = File(directory, "$key.json.tmp")
+        temporary.writeText(json.encodeToString(StoredBucket.serializer(), snapshot))
+        if (!temporary.renameTo(file)) {
+            temporary.delete()
+            error("Couldn't replace listening bucket $key")
+        }
+        version++
     }
 
     /** The bucket for [month], loading or creating it and retiring the last one. */
@@ -303,7 +325,8 @@ object ListeningStats {
         // has to reach disk before it is dropped on the floor.
         open?.let { previous ->
             val stale = previous.snapshot()
-            writer.launch { write(previous.key, stale) }
+            val generation = restoreGeneration
+            writer.launch { writeInBackground(previous.key, stale, generation) }
         }
         val loaded = read(key) ?: StoredBucket(month = key)
         return OpenBucket.of(key, loaded).also {
@@ -524,6 +547,9 @@ object ListeningStats {
         return months().mapNotNull { read(it.toString()) }
     }
 
+    /** Revision used to detect listening recorded while an export is in flight. */
+    internal fun revisionSnapshot(): Long = synchronized(lock) { dataRevision }
+
     /**
      * Replaces everything held with [buckets].
      *
@@ -531,22 +557,59 @@ object ListeningStats {
      * onto a new device, and two copies of the same month added together would
      * silently double every number on the page with no way to tell afterwards.
      */
-    fun importAll(buckets: List<StoredBucket>) {
-        if (!ready) return
-        synchronized(lock) {
-            open = null
-            dirty = false
-            directory.listFiles()?.forEach { it.delete() }
-            directory.mkdirs()
-            version++
-            cached = null
+    suspend fun importAll(buckets: List<StoredBucket>, expectedRevision: Long? = null) {
+        importAllAtomically(buckets, expectedRevision = expectedRevision ?: revisionSnapshot())
+    }
+
+    /**
+     * Stages every bucket before replacing the live directory. [applySettings]
+     * runs while the history replacement is still reversible; if it throws,
+     * the prior history directory is restored and [rollbackSettings] is called.
+     */
+    internal suspend fun importAllAtomically(
+        buckets: List<StoredBucket>,
+        applySettings: () -> Unit = {},
+        rollbackSettings: () -> Unit = {},
+        expectedRevision: Long = revisionSnapshot(),
+    ) = withContext(Dispatchers.IO) {
+        check(ready) { "Listening history is not initialized" }
+        BackupValidation.validateBuckets(buckets)
+        flushAndAwait()
+
+        val parent = directory.absoluteFile.parentFile
+            ?: error("Listening history has no parent directory")
+        if (!parent.exists() && !parent.mkdirs()) error("Couldn't create listening history folder")
+        val staged = File(parent, "${directory.name}.stage-${UUID.randomUUID()}")
+        check(staged.mkdirs()) { "Couldn't stage restored listening history" }
+        try {
             buckets.forEach { bucket ->
-                val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
-                    ?: return@forEach
-                runCatching {
-                    File(directory, "$key.json")
-                        .writeText(json.encodeToString(StoredBucket.serializer(), bucket))
-                }.onFailure { Log.w(TAG, "Could not import bucket $key", it) }
+                File(staged, "${bucket.month}.json")
+                    .writeText(json.encodeToString(StoredBucket.serializer(), bucket))
+            }
+            writeLock.withLock {
+                synchronized(lock) {
+                    BackupRestoreTransaction.execute(
+                        history = DirectoryRestoreStage(directory, staged),
+                        applySettings = applySettings,
+                        rollbackSettings = rollbackSettings,
+                        beforeApply = {
+                            BackupRestoreTransaction.ensureRevisionUnchanged(
+                                expectedRevision = expectedRevision,
+                                currentRevision = dataRevision,
+                            )
+                        },
+                    )
+                    restoreGeneration++
+                    dataRevision++
+                    open = null
+                    dirty = false
+                    version++
+                    cached = null
+                }
+            }
+        } finally {
+            if (staged.exists() && !staged.deleteRecursively()) {
+                Log.w(TAG, "Could not remove staged listening history at ${staged.path}")
             }
         }
     }
