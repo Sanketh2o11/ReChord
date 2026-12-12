@@ -52,8 +52,12 @@ jobs:
           adb install app/build/outputs/apk/prod/debug/*x86_64*.apk
           pkg=io.github.sanketh2o11.rechord
           adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
-          sleep 10
-          adb exec-out screencap -p > launch.png
+          for sample in 1 2 3; do
+            sleep 15
+            adb exec-out screencap -p > "launch-$sample.png"
+            adb shell uiautomator dump /sdcard/qa.xml && adb pull /sdcard/qa.xml "screen-$sample.xml"
+          done
+          python3 -c 'import xml.etree.ElementTree as ET; assert any(n.get("package")=="io.github.sanketh2o11.rechord" and n.get("text") for n in ET.parse("screen-3.xml").iter("node"))'
           adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$pkg"
           timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
       - if: always()
@@ -66,6 +70,7 @@ jobs:
             */build/test-results/**/*.xml
             app/build/outputs/androidTest-results/**/*.xml
             app/build/reports/lint-results*.xml
-            launch.png
+            launch-*.png
+            screen-*.xml
             emulator.log
             qa.apk
