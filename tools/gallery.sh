@@ -2,7 +2,8 @@
 set -euo pipefail
 pkg=$1
 failed=0
-for screen in home library now-playing lyrics replay; do
+# Allow the emulator's first-boot setup dialogs to clear before Home.
+for screen in library now-playing lyrics replay home; do
   adb shell am force-stop "$pkg"
   adb logcat -c
   adb shell am start -n "$pkg/com.music.bitchord.capture.CaptureActivity" --es screen "$screen"
