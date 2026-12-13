@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 104" width="832" height="832">
-<title>ReChord</title>
-<path fill="#80ffda" d="M32 68V28Q32 20 40 20H61A22 22 0 0 1 70 62L87 85H68L46 54V50H61A8 8 0 0 0 61 34H46V73C46 91 15 96 15 80C15 71 25 67 32 68Z"/>
-<circle cx="60" cy="42" r="4.6" fill="#ff8875"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="-22 37 600 600">
+<defs><linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="300" y1="467" x2="342" y2="548"><stop stop-color="#D5BFA8"/><stop offset="1" stop-color="#F7EADB"/></linearGradient></defs>
+<path fill="#F7EADB" d="M48 214 L46 143 C45 94 85 54 135 54 L316 56 C423 56 511 137 511 243 C511 318 474 376 408 414 L235 505 Q221 512 222 525 Q220 520 220 513 V404 Q220 383 239 374 L344 320 C380 302 382 267 348 249 L166 148 C113 120 53 152 48 214 Z M56 494 A28 28 0 0 1 112 494 V591 A28 28 0 0 1 56 591 Z M136 446 A28 28 0 0 1 192 446 V591 A28 28 0 0 1 136 591 Z"/>
+<path fill="url(#fold)" d="M221 518 Q222 510 235 504 L368 434 L475 540 C505 570 484 617 443 617 H333 Q310 617 294 601 L231 538 Q221 528 221 518 Z"/>
 </svg>

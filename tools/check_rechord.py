@@ -12,7 +12,12 @@ assert 'Sanketh2o11/ReChord/releases/latest' in next(P('app/src').rglob('AppUpda
 assert P('docs/rechord-banner.png').is_file()
 # Home uses Compose resources, not the similarly named Android drawable.
 mark = next(ET.parse('docs/rechord.svg').iter('{http://www.w3.org/2000/svg}path')).attrib['d']
-for asset in ['sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml',
+assert mark.startswith('M48 214'), 'Expected the ribbon and equalizer mark'
+for asset in ['app/src/main/res/drawable/ic_launcher_foreground.xml',
+              'wearos/src/main/res/drawable/ic_launcher_foreground.xml',
+              'app/src/main/res/drawable/ic_notification_logo.xml',
+              'web/app/public/favicon.svg', 'web/app/src/assets/logo-mark.svg',
+              'sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml',
               'app/src/main/res/drawable/ic_logo.xml', 'wearos/src/main/res/drawable/ic_logo.xml',
               'wearos/src/main/res/drawable/ic_notification.xml',
               'app/src/main/assets/Logo.svg', 'app/src/main/assets/LogoTransparent.svg']:
