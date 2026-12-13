@@ -35,7 +35,12 @@ jobs:
           adb shell input keyevent 82
           adb shell settings put system screen_off_timeout 900000
           adb shell cmd uimode night yes
-          adb install app/build/outputs/apk/prod/debug/*x86_64*.apk
+          apk=$(echo app/build/outputs/apk/prod/debug/*x86_64*.apk)
+          unzip -p "$apk" 'assets/composeResources/*/drawable/ic_logo.xml' | cmp - sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml
+          for asset in Logo.svg LogoTransparent.svg; do
+            unzip -p "$apk" "assets/$asset" | cmp - "app/src/main/assets/$asset"
+          done
+          adb install "$apk"
           pkg=io.github.sanketh2o11.rechord
           adb logcat -c
           bash tools/gallery.sh "$pkg"
