@@ -1,26 +1,17 @@
 # Code of Conduct
 
-## Expected Behavior
-Contributors and maintainers participating in BitChord discussions, issues, and pull requests are expected to:
-- Communicate constructively and professionally.
-- Treat fellow contributors, maintainers, and users with respect.
-- Focus on technical merits and what is best for the project.
-- Gracefully accept constructive criticism.
+This code applies to project issues, pull requests, and other ReChord community spaces.
 
-## Unacceptable Behavior
-The following behaviors are unacceptable within the project:
-- Harassment, derogatory comments, or personal attacks.
-- Trolling, insulting, or disruptive behavior.
-- Publishing private information without explicit permission.
-- Unwelcome sexual attention, advances, or inappropriate language.
+## Expected behavior
 
-## Reporting
-If you experience or witness unacceptable behavior, report it privately to the project maintainer:
-- Email: `kushagrasinghx@gmail.com`
+Be respectful, constructive, and focused on the project. Accept good-faith criticism and discuss ideas without attacking people.
 
-Reports will be handled privately and with appropriate discretion.
+## Unacceptable behavior
 
-## Enforcement
-The project maintainer reserves the right to:
-- Remove, edit, or reject comments, commits, code, issues, or pull requests that violate this code of conduct.
-- Temporarily or permanently restrict or block participation in project repositories for repeated or severe violations.
+Harassment, discrimination, threats, personal attacks, sexual harassment, doxxing, sharing private information without permission, and deliberate disruptive behavior are not acceptable.
+
+## Reporting and enforcement
+
+If you need to report behavior, open an issue with a neutral title asking for a private way to share details. Do not put names, incident details, personal information, or other sensitive material in that public request. Share details only through a private channel provided by a maintainer.
+
+Maintainers may remove or edit content and may restrict participation when needed to address a violation.

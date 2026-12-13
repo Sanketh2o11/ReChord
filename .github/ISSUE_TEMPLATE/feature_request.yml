@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an improvement to ReChord.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Describe the user need and the change you are proposing. Do not include credentials, private account data, or security vulnerability details.
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like ReChord to do?
+      description: Describe the feature or improvement.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Why would this be useful?
+      description: Explain the problem or use case it would address.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or additional context (optional)
+      description: Share any alternatives you considered or context that may help.

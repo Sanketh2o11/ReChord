@@ -1,49 +1,17 @@
 # Security Policy
 
-## Supported versions
+## Versions
 
-BitChord ships often, so only the latest release gets security fixes. If you're on an older build, update from the [Releases](https://github.com/kushagrasinghx/BitChord/releases) page before reporting.
-
-| Version | Supported |
-|---|---|
-| Latest release | Yes |
-| Older releases | No |
-| Beta and dev builds | Best effort |
+Check the [latest stable release](https://github.com/Sanketh2o11/ReChord/releases/latest) before reporting. Include the affected ReChord version in your report. Older releases may not include current fixes.
 
 ## Reporting a vulnerability
 
-**Please don't open a public issue, discussion or pull request for a security problem.**
+Do not post vulnerability details, proof-of-concept code, affected account information, logs, or screenshots in a public issue, pull request, or discussion.
 
-Report it privately through GitHub: go to the repository's **Security** tab and click **Report a vulnerability**. Only the maintainers can see the report.
+If GitHub's private vulnerability reporting is available for this repository, use it. Otherwise, open a [GitHub issue](https://github.com/Sanketh2o11/ReChord/issues) with a neutral title asking for a private reporting channel. Include no vulnerability details in that request, and wait for a maintainer to provide a private way to share them.
 
-Please include:
-
-- what the problem is and what an attacker could do with it
-- the affected part (Android app, TV, Wear OS, web app, browser extension or Listen Together server) and version
-- steps to reproduce, or a proof of concept
-- anything you know about a fix
-
-BitChord is maintained by volunteers. We aim to acknowledge a report within 7 days and to tell you whether we accept it within 14. Accepted issues are fixed in the next release where possible, and we'll agree a disclosure date with you. We credit reporters in the release notes unless you'd rather stay anonymous.
+Once you have a private channel, include the affected ReChord version, Android version/device, potential impact, and steps to reproduce if available. Report vulnerabilities in third-party services to the service provider.
 
 ## Scope
 
-In scope:
-
-- The BitChord apps in this repository: Android (phone, TV, Wear OS), the web app and the browser extension
-- The Listen Together server in `backend/`
-- How BitChord stores and sends account data: Discord, Google and Drive sign-ins, SMB credentials, backups and party codes
-- The build and release pipeline in `.github/workflows`
-- Official release artifacts published on this repository's Releases page
-
-Out of scope:
-
-- Vulnerabilities in third-party services BitChord talks to (YouTube, Deezer, Discord, Google and others). Report those to the service.
-- Builds from forks, mirrors or app stores this project doesn't publish
-- Attacks that need a rooted or jailbroken device, or physical access to an unlocked one
-- Self-hosted copies of the Listen Together server that were changed or misconfigured
-- Outdated dependencies without a working exploit against BitChord
-- Denial of service by flooding the public server with traffic
-
-## Safe harbor
-
-We won't pursue or support legal action against anyone who researches in good faith under this policy: stay within scope, don't access or change other users' data, don't degrade the public Listen Together server, and give us reasonable time to fix the problem before you disclose it.
+This policy covers ReChord code and release artifacts maintained in this repository.

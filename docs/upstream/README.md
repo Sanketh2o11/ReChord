@@ -1,3 +1,5 @@
+> **Upstream archive.** These downloads, support channels and funding links belong to the original project. [Return to ReChord](../../README.md).
+
 <div align="center">
 
 <br/>
@@ -102,9 +104,9 @@ Grab the latest signed APK from the [Releases](https://github.com/kushagrasinghx
 
 <h1><a id="contributing"></a>Contributing</h1>
 
-We welcome contributions to BitChord! Please review our [Contributing Guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) before submitting a Pull Request.
+We welcome contributions to BitChord! Please review our [Contributing Guide](https://github.com/kushagrasinghx/BitChord/blob/main/CONTRIBUTING.md) and [Code of Conduct](https://github.com/kushagrasinghx/BitChord/blob/main/CODE_OF_CONDUCT.md) before submitting a Pull Request.
 
-[**Contributing Guide**](CONTRIBUTING.md) · [**Code of Conduct**](CODE_OF_CONDUCT.md) · [**Maintainers**](MAINTAINERS.md) · [**Additional Docs**](ADDITIONAL.md)
+[**Contributing Guide**](https://github.com/kushagrasinghx/BitChord/blob/main/CONTRIBUTING.md) · [**Code of Conduct**](https://github.com/kushagrasinghx/BitChord/blob/main/CODE_OF_CONDUCT.md) · [**Maintainers**](https://github.com/kushagrasinghx/BitChord/blob/main/MAINTAINERS.md) · [**Additional Docs**](https://github.com/kushagrasinghx/BitChord/blob/main/ADDITIONAL.md)
 
 ### Thanks to all contributors ❤
 
@@ -151,6 +153,6 @@ BitChord is an independent, community-driven third-party audio player and client
 
 <h1><a id="license"></a>License</h1>
 
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](../../LICENSE) file for details.
 
 </div>
