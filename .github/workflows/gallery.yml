@@ -1,0 +1,48 @@
+name: ReChord gallery
+on:
+  push:
+    branches: [docs/rechord-captures]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build the gallery variant
+        run: bash gradlew :app:assembleProdDebug -Pbitchord.bundleWear=false --max-workers=2
+      - name: Capture on Android 15
+        run: |
+          sudo setfacl -m u:"$USER":rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "$image"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME" gallery
+          avdmanager create avd -n qa -k "$image" -d pixel_6 -p "$ANDROID_AVD_HOME/qa.avd"
+          test -s "$ANDROID_AVD_HOME/qa.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/qa.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/qa.ini"
+          emulator -list-avds | grep -Fx qa
+          emulator @qa -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb shell settings put system screen_off_timeout 900000
+          adb shell cmd uimode night yes
+          adb install app/build/outputs/apk/prod/debug/*x86_64*.apk
+          pkg=io.github.sanketh2o11.rechord
+          adb logcat -c
+          bash tools/gallery.sh "$pkg"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery
+          path: gallery/
+          retention-days: 2
+          if-no-files-found: error

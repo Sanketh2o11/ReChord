@@ -16,5 +16,12 @@
                 <action android:name="com.music.bitchord.debug.CLEAN_DOWNLOAD_DEATH_TEST" />
             </intent-filter>
         </receiver>
+        <!-- Debug-only screenshot route. DUMP lets adb shell launch it while
+             keeping ordinary third-party apps out; the activity has no filter. -->
+        <activity
+            android:name=".capture.CaptureActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@style/Theme.BitChord" />
     </application>
 </manifest>
