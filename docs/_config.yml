@@ -1,0 +1,5 @@
+exclude:
+  - upstream
+  - LYRICS_TRANSLATION.md
+  - web-app-build-prompt.md
+  - download.png

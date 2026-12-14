@@ -7,7 +7,13 @@
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-ff8875?labelColor=101526"></a>
 </p>
 
-**ReChord** is an open-source Android music player for YouTube Music and the songs on your phone. Queue a new discovery alongside an old favorite, follow the lyrics word by word, or take a playlist offline.
+# ReChord — Open Source Android Music Player
+
+*For the songs you come back to.*
+
+Play YouTube Music and the songs on your phone in one queue. Follow synced lyrics, take a playlist offline or listen in the car with Android Auto.
+
+[Explore ReChord](https://sanketh2o11.github.io/ReChord/) · [Installation and release notes](https://github.com/Sanketh2o11/ReChord/releases/latest)
 
 <p align="center">
   <a href="https://github.com/Sanketh2o11/ReChord/releases/latest"><img src="docs/download.png" width="238" alt="Download the latest Android APK"></a><br>
