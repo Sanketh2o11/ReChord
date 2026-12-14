@@ -16,7 +16,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ matrix.suite == 'baseline' && '6db5543d30d3abdd2341613fd9c865bd2614aa0f' || github.sha }}
+          # Compare feature changes with the integration branch, not a historical upstream build.
+          ref: ${{ matrix.suite == 'baseline' && 'refs/heads/rechord' || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
