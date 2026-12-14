@@ -1,7 +1,7 @@
 name: ReChord health
 on:
   push:
-    branches: [qa/rechord-health]
+    branches: [qa/rechord-health, 'feat/**', 'fix/**']
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: git rev-parse HEAD && python3 tools/check_rechord.py
+      - if: matrix.suite == 'candidate'
+        run: python3 tools/check_launcher_icons.py
       - if: matrix.suite == 'baseline' || matrix.suite == 'candidate'
         run: bash gradlew --continue :app:testProdReleaseUnitTest :shared:jvmTest :sharedUi:jvmTest :tv:testProdReleaseUnitTest -Pbitchord.bundleWear=false --max-workers=2
       - if: matrix.suite == 'lint'
