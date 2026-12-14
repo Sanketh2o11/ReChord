@@ -56,7 +56,7 @@ jobs:
           PY
           grep "^application-label:'ReChord'" badging.txt
           grep "^native-code:.*arm64-v8a" badging.txt
-          grep -F "versionCode='44' versionName='1.10.2'" badging.txt
+          grep -F "versionCode='45' versionName='1.10.3'" badging.txt
           sha256sum ReChord-arm64-unsigned.apk
       - uses: actions/upload-artifact@v4
         with:
