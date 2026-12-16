@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [baseline, candidate, package, lint, device]
+        suite: [baseline, candidate, package, lint, device, addons]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +36,23 @@ jobs:
           unzip -p qa.apk 'assets/composeResources/*/drawable/ic_logo.xml' | cmp - sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml
           for f in Logo.svg LogoTransparent.svg; do unzip -p qa.apk assets/$f | cmp - app/src/main/assets/$f; done
           sha256sum qa.apk
+      - if: matrix.suite == 'addons'
+        run: |
+          bash gradlew :app:assembleDevDebug :app:assembleDevDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
+          sudo setfacl -m u:"$USER":rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "$image"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd -n qa -k "$image" -d pixel_6 -p "$ANDROID_AVD_HOME/qa.avd"
+          test -s "$ANDROID_AVD_HOME/qa.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/qa.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/qa.ini"
+          emulator -list-avds | grep -Fx qa
+          emulator @qa -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          adb shell input keyevent 82
+          timeout 900 bash gradlew :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.AddonTransitionsTest -Pbitchord.bundleWear=false --max-workers=2
       - if: matrix.suite == 'device'
         run: |
           bash gradlew :app:assembleProdDebug :app:assembleProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2

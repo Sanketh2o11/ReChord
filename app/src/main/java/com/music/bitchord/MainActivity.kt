@@ -5060,7 +5060,7 @@ private fun BitChordApp(
                     } else {
                         credited.firstOrNull()?.let { only ->
                             only.browseId?.let { id ->
-                                openPage(id, only.name, context.getString(R.string.artist), BrowseType.ARTIST)
+                                openPage(id, only.name, appText.artistLabel, BrowseType.ARTIST)
                             }
                         }
                     }
@@ -5506,7 +5506,7 @@ private fun BitChordApp(
                         viewModel.openDetail(
                             browseId = id,
                             title = artist.name,
-                            subtitle = context.getString(R.string.artist),
+                            subtitle = appText.artistLabel,
                             thumbnailUrl = null,
                             type = BrowseType.ARTIST,
                         )
@@ -6974,6 +6974,8 @@ private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
 @Composable
 private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
     val context = LocalContext.current
+    val loginFailed = stringResource(R.string.login_failed)
+    val signInExpired = stringResource(R.string.lastfm_sign_in_expired)
     // Last.fm's web sign-in: a token, the person approves it on
     // last.fm, and the token is traded for a session. Password sign-in
     // (auth.getMobileSession) needs Pro on the key's owner since
@@ -6986,7 +6988,7 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
     fun openLastfmPage(token: String) {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LastFM.getAuthUrl(token))))
-        }.onFailure { lastfmError = it.message ?: context.getString(R.string.login_failed) }
+        }.onFailure { lastfmError = it.message ?: loginFailed }
     }
     LastfmLoginAlert(
         hazeState = hazeState,
@@ -7005,7 +7007,7 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
                     )
                     LastFM.getToken().getOrThrow().token
                 }.getOrElse { e ->
-                    lastfmError = e.message ?: context.getString(R.string.login_failed)
+                    lastfmError = e.message ?: loginFailed
                     lastfmStarting = false
                     return@launch
                 }
@@ -7023,9 +7025,9 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
                         lastfmToken = null
                         lastfmError =
                             if ((e as? LastFM.LastFmException)?.code == LastFM.ERROR_TOKEN_EXPIRED) {
-                                context.getString(R.string.lastfm_sign_in_expired)
+                                signInExpired
                             } else {
-                                e.message ?: context.getString(R.string.login_failed)
+                                e.message ?: loginFailed
                             }
                     }
             }

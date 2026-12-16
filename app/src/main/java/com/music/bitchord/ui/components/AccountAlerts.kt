@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -202,7 +201,9 @@ fun ResonanceLoginAlert(
  */
 @Composable
 fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val httpsRequired = stringResource(R.string.resonance_https_required)
+    val invalidCredentials = stringResource(R.string.resonance_invalid)
+    val loginFailed = stringResource(R.string.login_failed)
     val scope = rememberCoroutineScope()
     var serverInput by remember { mutableStateOf(AppSettings.resonanceServer.value) }
     var usernameInput by remember { mutableStateOf(AppSettings.resonanceUsername.value) }
@@ -233,7 +234,7 @@ fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
                     if (server.startsWith("http://", ignoreCase = true) &&
                         !com.music.bitchord.data.sources.cleartextPermitted(server)
                     ) {
-                        error = context.getString(R.string.resonance_https_required)
+                        error = httpsRequired
                         return@launch
                     }
                     val ok = ResonanceManager.checkCredentials(server, username, apiKey)
@@ -244,10 +245,10 @@ fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
                         AppSettings.setResonanceEnabled(true)
                         onClose()
                     } else {
-                        error = context.getString(R.string.resonance_invalid)
+                        error = invalidCredentials
                     }
                 } catch (e: Exception) {
-                    error = e.message ?: context.getString(R.string.login_failed)
+                    error = e.message ?: loginFailed
                 } finally {
                     loading = false
                 }

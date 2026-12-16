@@ -184,8 +184,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         val pc by LanConnect.speakerPeer.collectAsStateWithLifecycle()
         // While a receiver is the speaker no output of this phone is the one
         // playing, so none of them is lit; the Cast, watch or PC row is.
-        return if (cast.casting || watch.active || pc != null) outputs.map { it.copy(isActive = false) } else outputs
+        return if (cast.casting || watch.active || pc != null) inactiveOutputs(outputs) else outputs
     }
+
+    private fun inactiveOutputs(outputs: List<AudioOutputDevice>): List<AudioOutputDevice> =
+        outputs.map { it.copy(isActive = false) }
 
     @Composable
     override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = rememberAndroidOutputPicker(onOpen)

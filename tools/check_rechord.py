@@ -23,3 +23,17 @@ for asset in ['app/src/main/res/drawable/ic_launcher_foreground.xml',
               'app/src/main/assets/Logo.svg', 'app/src/main/assets/LogoTransparent.svg']:
     assert any(mark in node.attrib.values() for node in ET.parse(asset).findall('.//{*}path')), asset
 print('PASS Android identity, strings, update feed, banner and logo paths')
+# A paired phone's identity and encrypted secrets are local to its Keystore.
+rules = P('app/src/main/res/xml')
+legacy = ET.parse(rules/'backup_rules.xml').getroot()
+modern = ET.parse(rules/'data_extraction_rules.xml').getroot()
+errors = []
+for policy in (legacy, modern.find('cloud-backup'), modern.find('device-transfer')):
+    for store in ('bitchord_connect', 'bitchord_connect_secure'):
+        if policy.find(f"exclude[@domain='sharedpref'][@path='{store}.xml']") is None:
+            errors.append(f'{policy.tag} includes {store}')
+tv_release = P('tv/build.gradle.kts').read_text().split('buildTypes {', 1)[1].split('release {', 1)[1].split('benchmark {', 1)[0]
+if not re.search(r'^\s*signingConfig = signingConfigs\.findByName\("release"\)\s*$', tv_release, re.M):
+    errors.append('TV release must stay unsigned without production keys')
+assert not errors, errors
+print('PASS Connect backup exclusions and TV release signing policy')
