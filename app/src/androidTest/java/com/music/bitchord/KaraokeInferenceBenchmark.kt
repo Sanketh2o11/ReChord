@@ -12,6 +12,7 @@ import com.music.bitchord.playback.smart.VocalSpectrogram
 import com.music.bitchord.playback.smart.VocalTracker
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -28,14 +29,19 @@ import java.nio.ByteOrder
  * read a file adb puts in its external folder.
  *
  *     adb push song.mp3 /data/local/tmp/k
- *     adb shell "cat /data/local/tmp/k | run-as com.dev.bitchord sh -c 'cat > files/karaoke.m4a'"
+ *     adb shell "cat /data/local/tmp/k | run-as io.github.sanketh2o11.rechord sh -c 'cat > files/karaoke.m4a'"
  *     adb shell am instrument -w -e class com.music.bitchord.KaraokeInferenceBenchmark \
- *         com.dev.bitchord.test/androidx.test.runner.AndroidJUnitRunner
- *     adb exec-out run-as com.dev.bitchord cat files/karaoke-20.wav > karaoke-20.wav
+ *         io.github.sanketh2o11.rechord.test/androidx.test.runner.AndroidJUnitRunner
+ *     adb exec-out run-as io.github.sanketh2o11.rechord cat files/karaoke-20.wav > karaoke-20.wav
  *
  * (`am instrument` rather than connectedAndroidTest, which uninstalls the app and its WAVs.)
  * Writes `karaoke-20.wav` (vocal at 20%) and `karaoke-0.wav` next to the song, and logs
  * under the tag `KaraokeBenchmark`.
+ *
+ * When invoked inside an unfiltered suite run without the downloaded model or pushed audio file,
+ * this benchmark reports its missing prerequisites cleanly instead of failing the offline suite;
+ * targeting it directly with `-e class com.music.bitchord.KaraokeInferenceBenchmark` enforces all
+ * prerequisites and the `>= 1.5x` real-time performance gate.
  */
 @RunWith(AndroidJUnit4::class)
 class KaraokeInferenceBenchmark {
@@ -47,9 +53,18 @@ class KaraokeInferenceBenchmark {
     @Test
     fun measuresTheMaskAndRendersTheCut() {
         AutomixModels.install(context)
+        val song = File(context.filesDir, "karaoke.m4a")
+        val modelReady = File(context.filesDir, AutomixModels.VOCALS.fileName).length() == AutomixModels.VOCALS.bytes
+        if (!BenchmarkGate.isExplicitlyRequested("KaraokeInferenceBenchmark", "runKaraokeBenchmark")) {
+            Assume.assumeTrue(
+                "KaraokeInferenceBenchmark requires AutomixModels.VOCALS (${AutomixModels.VOCALS.fileName}, " +
+                    "${AutomixModels.VOCALS.bytes} bytes) and >=45s audio at ${song.absolutePath}. " +
+                    "Run directly with -e class com.music.bitchord.KaraokeInferenceBenchmark.",
+                modelReady && song.exists(),
+            )
+        }
         val modelPath = runCatching { AutomixModels.path(AutomixModels.VOCALS) }.getOrNull()
         assertNotNull("Download Automix's models in the app first", modelPath)
-        val song = File(context.filesDir, "karaoke.m4a")
         assertTrue("Push a song to ${song.absolutePath}", song.exists())
 
         val started = System.currentTimeMillis()

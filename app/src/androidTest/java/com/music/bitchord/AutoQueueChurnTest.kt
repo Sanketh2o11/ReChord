@@ -32,19 +32,30 @@ class AutoQueueChurnTest {
 
     private var browser: MediaBrowser? = null
     private var controller: MediaController? = null
+    private var fixtureScope: OfflineEmulatorFixtures.DownloadedFixtureScope? = null
     private val main = Handler(Looper.getMainLooper())
 
     @After
     fun tearDown() {
-        main.post {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
             controller?.transportControls?.pause()
+            controller?.transportControls?.stop()
             browser?.disconnect()
         }
+        fixtureScope?.close()
+        fixtureScope = null
     }
 
     @Test
     fun steadyPlaybackDoesNotResendTheQueue() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        // Seed 60s local WAV downloads so playback stays steady across the 5s settle + 30s watch
+        // window without requiring live YouTube home/stream resolution on a clean emulator.
+        fixtureScope = OfflineEmulatorFixtures.installDownloadedTracks(
+            context = context,
+            count = 3,
+            durationSeconds = 60,
+        )
         val connected = CountDownLatch(1)
         main.post {
             browser = MediaBrowser(
@@ -97,7 +108,7 @@ class AutoQueueChurnTest {
             controller = MediaController(context, browser!!.sessionToken).also {
                 it.registerCallback(callback, main)
                 // What a voice "play music" or a tab tap sends: a whole queue to play.
-                it.transportControls.playFromMediaId("quick_picks", null)
+                it.transportControls.playFromMediaId("downloads", null)
             }
         }
         assertTrue("playback never started", playing.await(30, TimeUnit.SECONDS))

@@ -7,6 +7,7 @@ import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.music.bitchord.playback.PlaybackService
+import com.music.bitchord.playback.QueueShuffle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -25,10 +26,17 @@ import java.util.concurrent.TimeUnit
 class AndroidAutoMediaLibraryTest {
 
     private lateinit var mediaBrowser: MediaBrowser
+    private var fixtureScope: OfflineEmulatorFixtures.DownloadedFixtureScope? = null
 
     @Before
     fun setup() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        QueueShuffle.disableForNextQueue()
+        fixtureScope = OfflineEmulatorFixtures.installDownloadedTracks(
+            context = context,
+            count = 8,
+            durationSeconds = 5,
+        )
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val latch = CountDownLatch(1)
         var browserInstance: MediaBrowser? = null
@@ -56,6 +64,9 @@ class AndroidAutoMediaLibraryTest {
                 mediaBrowser.release()
             }
         }
+        QueueShuffle.disableForNextQueue()
+        fixtureScope?.close()
+        fixtureScope = null
     }
 
     @Test
@@ -201,10 +212,11 @@ class AndroidAutoMediaLibraryTest {
     @Test
     fun aSongRowFromAnEarlierRunStillPlaysItsSong() = runBlocking {
         // The Google app's "For you" card keeps rows across restarts; the list they pointed into is gone.
-        val recents = withContext(Dispatchers.Main) { mediaBrowser.getChildren("recents", 0, 50, null).get(15, TimeUnit.SECONDS) }.value.orEmpty()
-        val song = recents.firstNotNullOfOrNull { com.music.bitchord.playback.parseAutoBrowseRowId(it.mediaId)?.videoId }
-        assertNotNull("Recents has no song rows to test with: ${recents.map { it.mediaId }}", song)
-        val stale = com.music.bitchord.playback.autoBrowseRowId("from-an-earlier-run", 0, song!!, "recents")
+        // Browse the offline-seeded Downloads folder so this verifies stale row recovery without sign-in.
+        val downloads = withContext(Dispatchers.Main) { mediaBrowser.getChildren("downloads", 0, 50, null).get(15, TimeUnit.SECONDS) }.value.orEmpty()
+        val song = downloads.firstNotNullOfOrNull { com.music.bitchord.playback.parseAutoBrowseRowId(it.mediaId)?.videoId }
+        assertNotNull("Downloads has no song rows to test with: ${downloads.map { it.mediaId }}", song)
+        val stale = com.music.bitchord.playback.autoBrowseRowId("from-an-earlier-run", 0, song!!, "downloads")
         val queue = playFromId(stale)
         assertTrue("a stale row should play its song, queue was $queue", song in queue)
     }
@@ -212,32 +224,36 @@ class AndroidAutoMediaLibraryTest {
     @Test
     fun aShuffleRowFromAnEarlierRunStillShufflesItsList() = runBlocking {
         // The car gets 50 rows a page, so read every page the list has.
-        val liked = mutableSetOf<String>()
+        val downloads = mutableSetOf<String>()
         for (page in 0 until 20) {
-            val rows = withContext(Dispatchers.Main) { mediaBrowser.getChildren("liked", page, 50, null).get(15, TimeUnit.SECONDS) }.value.orEmpty()
+            val rows = withContext(Dispatchers.Main) { mediaBrowser.getChildren("downloads", page, 50, null).get(15, TimeUnit.SECONDS) }.value.orEmpty()
                 .mapNotNull { com.music.bitchord.playback.parseAutoBrowseRowId(it.mediaId)?.videoId }
-            if (!liked.addAll(rows)) break
+            if (!downloads.addAll(rows)) break
         }
-        assertTrue("Liked songs has too few songs to test with", liked.size >= 2)
+        assertTrue("Downloads has too few songs to test with", downloads.size >= 2)
+        withContext(Dispatchers.Main) {
+            if (mediaBrowser.shuffleModeEnabled) mediaBrowser.setShuffleModeEnabled(false)
+        }
         val before = withContext(Dispatchers.Main) { (0 until mediaBrowser.mediaItemCount).map { mediaBrowser.getMediaItemAt(it).mediaId } }
-        val stale = com.music.bitchord.playback.autoShuffleId("from-an-earlier-run", "liked")
+        val stale = com.music.bitchord.playback.autoShuffleId("from-an-earlier-run", "downloads")
         val queue = playFromId(stale)
-        // A failed request leaves the queue as it was; a played one is Liked songs, shuffled.
+        // A failed request leaves the queue as it was; a played one is Downloads, shuffled.
         assertTrue("a stale Shuffle row left the queue unchanged: $queue", queue != before)
         // It starts on a song from the list; the rest of the queue can be topped up from
-        // further on in Liked songs than the car's pages show, so only the start is checked.
+        // further on in Downloads than the car's pages show, so only the start is checked.
         val playing = withContext(Dispatchers.Main) { mediaBrowser.currentMediaItem?.mediaId }
-        assertTrue("a stale Shuffle row should start on a Liked song, played $playing from $queue", queue.size >= 2 && playing in liked)
+        assertTrue("a stale Shuffle row should start on a Downloads song, played $playing from $queue", queue.size >= 2 && playing in downloads)
         assertTrue("a Shuffle row plays with shuffle on", withContext(Dispatchers.Main) { mediaBrowser.shuffleModeEnabled })
     }
 
     @Test
     fun browsedSongsCarryTheirCoverInline() = runBlocking {
         // Android Auto draws a row's own bitmap at full size; a cover it loads from a URI comes
-        // out at about a third of the tile.
-        val recents = withContext(Dispatchers.Main) { mediaBrowser.getChildren("recents", 0, 50, null).get(20, TimeUnit.SECONDS) }.value.orEmpty()
-        val covers = recents.take(5).mapNotNull { it.mediaMetadata.artworkData }
-        assertTrue("no song row carried its cover inline: ${recents.take(5).map { it.mediaId }}", covers.isNotEmpty())
+        // out at about a third of the tile. Skip the leading Shuffle action row on Downloads.
+        val downloads = withContext(Dispatchers.Main) { mediaBrowser.getChildren("downloads", 0, 50, null).get(20, TimeUnit.SECONDS) }.value.orEmpty()
+        val songRows = downloads.filter { com.music.bitchord.playback.parseAutoBrowseRowId(it.mediaId) != null }
+        val covers = songRows.take(5).mapNotNull { it.mediaMetadata.artworkData }
+        assertTrue("no song row carried its cover inline: ${songRows.take(5).map { it.mediaId }}", covers.isNotEmpty())
         val bitmap = android.graphics.BitmapFactory.decodeByteArray(covers.first(), 0, covers.first().size)
         assertNotNull("an inline cover must decode", bitmap)
         assertTrue("an inline cover should be at least 320px square, was ${bitmap.width}x${bitmap.height}", bitmap.width >= 320 && bitmap.width == bitmap.height)
