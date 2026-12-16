@@ -71,6 +71,64 @@ jobs:
           adb shell input keyevent 82
           adb install app/build/outputs/apk/prod/debug/*x86_64*.apk
           pkg=io.github.sanketh2o11.rechord
+          inspect_launch_xml() {
+            python3 - "$1" "$2" <<'PY'
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+
+          xml_path, pkg = sys.argv[1], sys.argv[2]
+          root = ET.parse(xml_path).getroot()
+          nodes = list(root.iter("node"))
+          android_nodes = [n for n in nodes if n.get("package") == "android"]
+          err_nodes = [
+              n
+              for n in android_nodes
+              if n.get("resource-id") in ("android:id/aerr_close", "android:id/aerr_wait")
+          ]
+          if err_nodes:
+              titles = [
+                  " ".join(n.get("text", "").split())
+                  for n in android_nodes
+                  if n.get("resource-id") == "android:id/alertTitle" and n.get("text", "").strip()
+              ]
+              android_text = " ".join(
+                  part
+                  for n in android_nodes
+                  for part in (n.get("text", ""), n.get("content-desc", ""))
+                  if part
+              ).lower()
+              if (
+                  titles
+                  and "rechord" not in android_text
+                  and pkg.lower() not in android_text
+                  and "bitchord" not in android_text
+              ):
+                  for btn_id in ("android:id/aerr_close", "android:id/aerr_wait"):
+                      for btn in err_nodes:
+                          if (
+                              btn.get("resource-id") != btn_id
+                              or btn.get("enabled") != "true"
+                              or btn.get("clickable") != "true"
+                          ):
+                              continue
+                          m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", btn.get("bounds", ""))
+                          if m:
+                              x1, y1, x2, y2 = map(int, m.groups())
+                              if x2 > x1 and y2 > y1:
+                                  print(f"dismiss {(x1 + x2) // 2} {(y1 + y2) // 2} {titles[0]}")
+                                  sys.exit(0)
+              label = titles[0] if titles else "missing alertTitle"
+              print(f"Refusing to dismiss system error dialog ({label})", file=sys.stderr)
+              print("blocked")
+              sys.exit(0)
+
+          if any(n.get("package") == pkg and "ReChord" in n.get("text", "") for n in nodes):
+              print("visible")
+          else:
+              print("waiting")
+          PY
+          }
           adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
           visible=false
           for sample in 1 2 3 4; do
@@ -78,8 +136,25 @@ jobs:
             xml="screen-$sample.xml"
             if timeout 20 adb shell uiautomator dump "/sdcard/$xml" &&
                adb pull "/sdcard/$xml" "$xml" &&
-               python3 -c 'import sys, xml.etree.ElementTree as ET; sys.exit(not any(n.get("package")==sys.argv[2] and "ReChord" in n.get("text", "") for n in ET.parse(sys.argv[1]).iter("node")))' "$xml" "$pkg"; then
-              visible=true
+               state=$(inspect_launch_xml "$xml" "$pkg"); then
+              read -r action cx cy dialog_title <<< "$state"
+              if [[ "$action" == visible ]]; then
+                visible=true
+              elif [[ "$action" == dismiss ]]; then
+                echo "Dismissing non-ReChord system dialog ($dialog_title) via tap at $cx,$cy"
+                adb exec-out screencap -p > "launch-$sample-anr.png" || rm -f "launch-$sample-anr.png"
+                adb shell input tap "$cx" "$cy"
+                sleep 2
+                recheck_xml="screen-$sample-recheck.xml"
+                if timeout 20 adb shell uiautomator dump "/sdcard/$recheck_xml" &&
+                   adb pull "/sdcard/$recheck_xml" "$recheck_xml" &&
+                   recheck_state=$(inspect_launch_xml "$recheck_xml" "$pkg"); then
+                  read -r recheck_action _ <<< "$recheck_state"
+                  if [[ "$recheck_action" == visible ]]; then
+                    visible=true
+                  fi
+                fi
+              fi
             fi
             adb exec-out screencap -p > "launch-$sample.png"
             if [[ "$visible" == true ]]; then break; fi
