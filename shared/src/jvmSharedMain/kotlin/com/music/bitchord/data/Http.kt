@@ -167,13 +167,30 @@ object Http {
         .addInterceptor(webDavInterceptor)
         .build()
 
+    private val evictingOnDispatcher = ThreadLocal.withInitial { false }
+
     /**
      * Drops pooled connections after a proxy change.
      *
      * A kept-alive socket was opened through the old route; reusing it would
      * quietly send the next request around the proxy the user just selected.
+     * Closing an idle TLS socket can write to the network (`NetworkOnMainThreadException`
+     * when triggered from UI settings such as `AppSettings.setProxyConfig`), so
+     * eviction runs on OkHttp's dispatcher executor and waits synchronously before
+     * returning to preserve route-change ordering.
      */
     fun evictConnections() {
-        client.connectionPool.evictAll()
+        if (evictingOnDispatcher.get()) {
+            client.connectionPool.evictAll()
+            return
+        }
+        client.dispatcher.executorService.submit {
+            evictingOnDispatcher.set(true)
+            try {
+                client.connectionPool.evictAll()
+            } finally {
+                evictingOnDispatcher.set(false)
+            }
+        }.get()
     }
 }

@@ -509,6 +509,81 @@ class ProxyRouterTest {
         }
     }
 
+    @Test
+    fun `evictConnections closes pooled sockets off the caller thread before returning`() {
+        val closes = java.util.concurrent.LinkedBlockingQueue<Thread>()
+        val factory = object : javax.net.SocketFactory() {
+            override fun createSocket() = object : java.net.Socket() {
+                override fun close() {
+                    if (!isClosed) closes.offer(Thread.currentThread())
+                    super.close()
+                }
+            }
+
+            override fun createSocket(h: String, p: Int) = error("unexpected overload")
+            override fun createSocket(h: InetAddress, p: Int) = error("unexpected overload")
+            override fun createSocket(h: String, p: Int, l: InetAddress, n: Int) = error("unexpected overload")
+            override fun createSocket(h: InetAddress, p: Int, l: InetAddress, n: Int) = error("unexpected overload")
+        }
+        val client = Http.transportClient.newBuilder().socketFactory(factory).build()
+        MockWebServer().use { server ->
+            server.start(InetAddress.getByName("127.0.0.1"), 0)
+            server.enqueue(MockResponse().setBody("warm"))
+            client.newCall(Request.Builder().url("http://127.0.0.1:${server.port}/").build()).execute().use { response ->
+                assertEquals("warm", response.body.string())
+            }
+            closes.clear()
+
+            val callerThread = Thread.currentThread()
+            Http.evictConnections()
+
+            // Must already be closed synchronously before evictConnections returns,
+            // and on a worker thread rather than the calling/main thread.
+            val closeThreads = generateSequence { closes.poll() }.toList()
+            assertTrue(closeThreads.isNotEmpty(), "Expected pooled socket to close during evictConnections")
+            assertFalse(
+                callerThread in closeThreads,
+                "Socket eviction ran on caller thread $callerThread (threads=$closeThreads)",
+            )
+        }
+    }
+
+    @Test
+    fun `evictConnections drops old direct sockets before routing through a new global proxy`() {
+        val origin = MockWebServer()
+        val proxy = MockWebServer()
+        origin.enqueue(MockResponse().setBody("direct"))
+        proxy.enqueue(MockResponse().setBody("proxied"))
+        origin.start()
+        proxy.start()
+        try {
+            Http.client.newCall(Request.Builder().url(origin.url("/first")).build()).execute().use { response ->
+                assertEquals("direct", response.body.string())
+            }
+
+            ProxyRouter.setGlobal(
+                ProxyConfig(
+                    enabled = true,
+                    protocol = ProxyProtocol.HTTP,
+                    host = proxy.hostName,
+                    port = proxy.port,
+                ),
+            )
+            Http.evictConnections()
+
+            Http.client.newCall(Request.Builder().url(origin.url("/second")).build()).execute().use { response ->
+                assertEquals("proxied", response.body.string())
+            }
+            assertEquals(1, origin.requestCount)
+            assertEquals(1, proxy.requestCount)
+        } finally {
+            origin.shutdown()
+            proxy.shutdown()
+            ProxyRouter.setGlobal(ProxyConfig())
+            Http.evictConnections()
+        }
+    }
+
     private fun assertDirect(proxy: Proxy) {
         assertEquals(Proxy.Type.DIRECT, proxy.type())
     }

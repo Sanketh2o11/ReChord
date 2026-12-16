@@ -527,9 +527,9 @@ object SourceRegistry {
             config.id to (existing ?: build(config))
         }
         if (ProxyRouter.setSourceRoutes(proxyRoutes)) {
-            // Closing an idle TLS socket can write to the network. Edits originate
-            // on Main, but the old route must be evicted before the new one is used.
-            Http.client.dispatcher.executorService.submit { Http.evictConnections() }.get()
+            // Closing an idle TLS socket can write to the network; Http.evictConnections
+            // runs off the calling thread while still finishing before new requests run.
+            Http.evictConnections()
         }
         if (persist && ::prefs.isInitialized) {
             prefs.edit()

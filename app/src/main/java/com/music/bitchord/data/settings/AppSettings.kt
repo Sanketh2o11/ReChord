@@ -1138,6 +1138,7 @@ object AppSettings {
      * endpoint. The old connections are evicted after the router has the new
      * value, so a keep-alive socket cannot carry a request around it.
      */
+    @Synchronized
     fun setProxyConfig(config: ProxyConfig) {
         if (!this::prefs.isInitialized) return
         val normalized = config.normalized()
@@ -1156,8 +1157,8 @@ object AppSettings {
             .putInt(KEY_PROXY_PORT, normalized.port)
             .putString(KEY_PROXY_USERNAME, normalized.username)
             .apply()
-        ProxyRouter.setGlobal(normalized)
-        if (previous != normalized) Http.evictConnections()
+        val routeChanged = ProxyRouter.setGlobal(normalized)
+        if (routeChanged || previous != normalized) Http.evictConnections()
     }
 
     /** Clears the app-wide proxy. Per-source overrides are left alone. */
@@ -1185,9 +1186,12 @@ object AppSettings {
         prefs.edit().apply { stale.forEach { remove(it) } }.apply()
     }
 
-    private fun secret(key: String): String = authStore.settingSecret(key).orEmpty()
+    private fun secret(key: String): String =
+        if (this::authStore.isInitialized) authStore.settingSecret(key).orEmpty() else ""
 
-    private fun putSecret(key: String, value: String) = authStore.setSettingSecret(key, value)
+    private fun putSecret(key: String, value: String) {
+        if (this::authStore.isInitialized) authStore.setSettingSecret(key, value)
+    }
 
     private fun readAll() {
         proxyEnabled.value = prefs.getBoolean(KEY_PROXY_ENABLED, false)
