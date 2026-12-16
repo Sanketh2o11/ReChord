@@ -15,6 +15,7 @@ import com.music.bitchord.playback.audio.LosslessOutput
 import com.music.bitchord.playback.audio.bluetooth.CodecSettings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -67,6 +68,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -529,8 +531,13 @@ private fun ReorderableAddons(
     var liveOrder by remember { mutableStateOf(addons) }
     var syncedAddons by remember { mutableStateOf(addons) }
     val latestAddons by rememberUpdatedState(addons)
-    val displayOrder = if (syncedAddons == addons) liveOrder else addons
+    val latestOnReorder by rememberUpdatedState(onReorder)
     var dragged by remember { mutableStateOf<String?>(null) }
+    val displayOrder = if (syncedAddons == addons) {
+        liveOrder
+    } else {
+        syncLiveOrderWhileDragging(addons, liveOrder, dragged) ?: addons
+    }
 
     /** Distance the finger has covered since this gesture began, in pixels. */
     var totalDrag by remember { mutableFloatStateOf(0f) }
@@ -551,14 +558,21 @@ private fun ReorderableAddons(
     var slotShift by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(addons) {
+        val currentIds = addons.mapTo(mutableSetOf()) { it.id }
+        val preservedOrder = syncLiveOrderWhileDragging(addons, liveOrder, dragged)
         syncedAddons = addons
-        liveOrder = addons
-        heights.keys.retainAll(addons.mapTo(mutableSetOf()) { it.id })
-        dragged = null
-        totalDrag = 0f
-        slotShift = 0f
-        startIndex = 0
-        lockedHeights = emptyMap()
+        heights.keys.retainAll(currentIds)
+        if (preservedOrder != null) {
+            // Preserve an in-flight drag when background probes update policy fields on the same addons.
+            liveOrder = preservedOrder
+        } else {
+            liveOrder = addons
+            dragged = null
+            totalDrag = 0f
+            slotShift = 0f
+            startIndex = 0
+            lockedHeights = emptyMap()
+        }
     }
 
     displayOrder.forEachIndexed { index, config ->
@@ -585,12 +599,12 @@ private fun ReorderableAddons(
                     },
             ) {
                 row(index + 1, config) {
-                    Icon(
-                        imageVector = SfIcons.DragHandle,
-                        contentDescription = stringResource(R.string.drag_to_reorder),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                    Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .heightIn(min = 48.dp)
+                            // Isolate the drag handle from SourceRow's clickable mergeDescendants
+                            // so semantics queries and accessibility target the grip rather than the row.
+                            .semantics(mergeDescendants = true) {}
                             // A constant key on purpose: the row is pinned by
                             // [key] above, so nothing about a reorder should
                             // restart this coroutine.
@@ -668,7 +682,7 @@ private fun ReorderableAddons(
                                         dragged = null
                                         totalDrag = 0f
                                         slotShift = 0f
-                                        onReorder(liveOrder)
+                                        latestOnReorder(liveOrder)
                                     },
                                     onDragCancel = {
                                         if (dragged != config.id) return@detectDragGestures
@@ -678,8 +692,17 @@ private fun ReorderableAddons(
                                         liveOrder = latestAddons
                                     },
                                 )
-                            },
-                    )
+                            }
+                            .padding(start = 4.dp, end = ROW_INSET),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = SfIcons.DragHandle,
+                            contentDescription = stringResource(R.string.drag_to_reorder),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
                 // After the row, not before it, so every wrapper is exactly one
                 // row plus one hairline — the height the drag measures it by.
@@ -701,6 +724,19 @@ private fun ReorderableAddons(
  * of swapping back, so the shake in any real finger flips it back and forth for
  * as long as it is held near a crossing.
  */
+/** Preserves the in-flight drag order when background updates refresh the same addon IDs. */
+private fun syncLiveOrderWhileDragging(
+    addons: List<SourceConfig>,
+    liveOrder: List<SourceConfig>,
+    draggedId: String?,
+): List<SourceConfig>? {
+    if (draggedId == null) return null
+    val byId = addons.associateBy { it.id }
+    if (draggedId !in byId || byId.size != addons.size || liveOrder.size != addons.size) return null
+    if (!liveOrder.all { it.id in byId }) return null
+    return liveOrder.map { byId.getValue(it.id) }
+}
+
 /** Identity key for source health probes so edits, proxy changes, and lossless changes re-probe cleanly. */
 private fun sourceProbeKey(config: SourceConfig): String =
     "${config.id}@${config.baseUrl}@${config.checkValidLossless}@" +
@@ -917,7 +953,12 @@ private fun SourceRow(
             .fillMaxWidth()
             .clickable(enabled = onClick != null) { onClick?.invoke() }
             .heightIn(min = 60.dp)
-            .padding(horizontal = ROW_INSET, vertical = 10.dp),
+            .padding(
+                start = ROW_INSET,
+                top = 10.dp,
+                bottom = 10.dp,
+                end = if (handle != null) 0.dp else ROW_INSET,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1139,7 +1180,6 @@ private fun SourceRow(
         // still has a position worth setting for when it is switched back on,
         // so the grip stays at full strength on a row that is otherwise faded.
         if (handle != null) {
-            Spacer(Modifier.width(4.dp))
             handle()
         }
     }

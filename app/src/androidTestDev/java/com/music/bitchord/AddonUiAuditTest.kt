@@ -178,6 +178,15 @@ class AddonUiAuditTest {
 
     @Test
     fun dragCancelAfterAddonAddedPreservesNewlyAddedRow() {
+        runThreeAddonHandleDrag(commit = false, expectedOrder = listOf("Alpha", "Beta", "Gamma"))
+    }
+
+    @Test
+    fun dragExistingRowAfterAddonAddedReordersAllThreeRows() {
+        runThreeAddonHandleDrag(commit = true, expectedOrder = listOf("Beta", "Alpha", "Gamma"))
+    }
+
+    private fun runThreeAddonHandleDrag(commit: Boolean, expectedOrder: List<String>) {
         ui.runOnUiThread {
             SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Alpha", baseUrl = server.url("/addon1").toString()))
             SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Beta", baseUrl = server.url("/addon2").toString()))
@@ -201,86 +210,44 @@ class AddonUiAuditTest {
 
         val handleDesc = context.getString(R.string.drag_to_reorder)
         ui.waitUntil(5_000) { addons().size == 2 }
-        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(2)
+        ui.onAllNodesWithContentDescription(handleDesc, useUnmergedTree = true).assertCountEquals(2)
 
         // Add a third addon while existing key(config.id) pointerInput slots stay active.
         ui.runOnUiThread {
             SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Gamma", baseUrl = server.url("/addon3").toString()))
         }
-        ui.waitUntil(5_000) { addons().size == 3 }
-        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(3)
+        ui.waitUntil(5_000) { addons().size == 3 && addons().all { it.bitchordAuth != null } }
+        ui.onAllNodesWithContentDescription(handleDesc, useUnmergedTree = true).assertCountEquals(3)
 
-        // Cancel a drag on the first row; synced liveOrder must not drop Gamma.
-        val handle = ui.onAllNodesWithContentDescription(handleDesc)[0]
-        handle.performScrollTo()
-        handle.performTouchInput {
-            down(center)
-            moveBy(Offset(0f, viewConfiguration.touchSlop + 4f))
-            moveBy(Offset(0f, 80f))
-            cancel()
-        }
+        val handles = ui.onAllNodesWithContentDescription(handleDesc, useUnmergedTree = true)
+        handles[1].performScrollTo()
+        handles[0].performScrollTo()
         ui.waitForIdle()
+        val firstHandleY = handles[0].fetchSemanticsNode().boundsInRoot.center.y
+        val secondHandleY = handles[1].fetchSemanticsNode().boundsInRoot.center.y
+        val stepPx = secondHandleY - firstHandleY
+        assertTrue("Expected second handle below first (stepPx=$stepPx)", stepPx > 0f)
 
-        ui.onNodeWithText("Alpha").assertExists()
-        ui.onNodeWithText("Beta").assertExists()
-        ui.onNodeWithText("Gamma").assertExists()
-        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(3)
-    }
-
-    @Test
-    fun dragExistingRowAfterAddonAddedReordersAllThreeRows() {
-        ui.runOnUiThread {
-            SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Alpha", baseUrl = server.url("/addon1").toString()))
-            SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Beta", baseUrl = server.url("/addon2").toString()))
-        }
-        ui.setContent {
-            val haze = remember { HazeState() }
-            MaterialTheme {
-                Box(Modifier.fillMaxSize().hazeSource(haze)) {
-                    SourcesScreen(
-                        contentPadding = PaddingValues(0.dp),
-                        onEditSource = {},
-                        onChooseSourceQuality = {},
-                        onEditSourceProxy = {},
-                        onEditWebDav = {},
-                        onEditSmb = {},
-                        onConfirmJioSaavn = {},
-                    )
-                }
-            }
-        }
-
-        val handleDesc = context.getString(R.string.drag_to_reorder)
-        ui.waitUntil(5_000) { addons().size == 2 }
-        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(2)
-
-        ui.runOnUiThread {
-            SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Gamma", baseUrl = server.url("/addon3").toString()))
-        }
-        ui.waitUntil(5_000) { addons().size == 3 }
-        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(3)
-
-        ui.onNodeWithText("Beta").performScrollTo()
-        ui.onNodeWithText("Alpha").performScrollTo()
-        ui.waitForIdle()
-
-        val alphaY = ui.onNodeWithText("Alpha").fetchSemanticsNode().boundsInRoot.center.y
-        val betaY = ui.onNodeWithText("Beta").fetchSemanticsNode().boundsInRoot.center.y
-        val stepPx = betaY - alphaY
-        assertTrue("Expected Beta below Alpha (stepPx=$stepPx)", stepPx > 0f)
-
-        ui.onAllNodesWithContentDescription(handleDesc)[0].performTouchInput {
+        handles[0].performTouchInput {
             down(center)
             moveBy(Offset(0f, viewConfiguration.touchSlop + 4f))
             moveBy(Offset(0f, stepPx))
-            up()
+            if (commit) up() else cancel()
         }
+        ui.waitForIdle()
 
-        ui.waitUntil(5_000) { addons().map { it.label } == listOf("Beta", "Alpha", "Gamma") }
+        ui.waitUntil(5_000) { addons().map { it.label } == expectedOrder }
+        assertEquals(expectedOrder, addons().map { it.label })
+        val mergedRowNode = ui.onNodeWithText(expectedOrder.first()).fetchSemanticsNode()
+        val mergedHandleNode = ui.onAllNodesWithContentDescription(handleDesc)[0].fetchSemanticsNode()
+        val firstTitleBounds = ui.onNodeWithText(expectedOrder.first(), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected merged handle node separated from SourceRow", mergedHandleNode.id != mergedRowNode.id)
+        assertTrue("Expected merged handle past row center", mergedHandleNode.boundsInRoot.left > mergedRowNode.boundsInRoot.center.x)
+        assertTrue("Expected merged handle to the right of title text", mergedHandleNode.boundsInRoot.left > firstTitleBounds.right)
         ui.onNodeWithText("Alpha").assertExists()
         ui.onNodeWithText("Beta").assertExists()
         ui.onNodeWithText("Gamma").assertExists()
-        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(3)
+        ui.onAllNodesWithContentDescription(handleDesc, useUnmergedTree = true).assertCountEquals(3)
     }
 
     @Test
