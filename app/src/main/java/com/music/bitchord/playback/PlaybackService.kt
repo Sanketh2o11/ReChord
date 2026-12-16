@@ -1,9 +1,13 @@
 package com.music.bitchord.playback
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -12,8 +16,10 @@ import android.media.MediaMetadataRetriever
 import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.widget.Toast
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.music.bitchord.data.TelemetryProvenance
 import kotlinx.coroutines.sync.Mutex
@@ -30,8 +36,10 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
-import androidx.core.net.toUri
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.audio.AudioProcessor
@@ -78,6 +86,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.guava.future
 import com.music.bitchord.playback.audio.DspChain
@@ -355,6 +364,11 @@ class PlaybackService : MediaLibraryService() {
     private var mediaSession: MediaLibrarySession? = null
     /** Stable identity exposed to every MediaController; delegates change on handoff. */
     private var sessionFacade: StableSessionPlayer? = null
+    /** Tracks live mediaPlayback foreground state without relying on Media3's non-resetting flag. */
+    private var playbackForegroundActive = false
+    private var notificationUpdateSeq = 0L
+    private var serviceDestroyed = false
+    private val notificationHandler = Handler(Looper.getMainLooper())
     private val searchRanked = ConcurrentHashMap<String, List<SearchResult>>()
     private val searchEmptyAt = ConcurrentHashMap<String, Long>()
     private val songCache = ConcurrentHashMap<String, Song>()
@@ -2415,6 +2429,7 @@ class PlaybackService : MediaLibraryService() {
         cast = speakers,
         onShuffleRequest = ::toggleShuffleFromSession,
         onLockedRefusal = ::reportPartyLocked,
+        beforeLocalPlay = ::ensurePlaybackForeground,
     ) { lastPublishedSubtitle }
 
     /**
@@ -3967,6 +3982,7 @@ class PlaybackService : MediaLibraryService() {
         exoPlayer.setMediaItems(result.mediaItems, result.startIndex, result.startPositionMs)
         saveBoundedContextSnapshot(exoPlayer)
         exoPlayer.prepare()
+        ensurePlaybackForeground(exoPlayer)
         exoPlayer.play()
     }
 
@@ -9312,6 +9328,130 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
 
+    override fun onUpdateNotificationAsync(
+        session: MediaSession,
+        startInForegroundRequired: Boolean,
+    ): ListenableFuture<Void?> {
+        if (serviceDestroyed) {
+            playbackForegroundActive = false
+            return Futures.immediateFuture(null)
+        }
+        val seq = ++notificationUpdateSeq
+        // MediaSessionLegacyStub dispatches setMediaItems -> prepare -> play in
+        // one main-thread turn. Deferring non-empty background demotion by one
+        // looper tick prevents prepare()'s queued stopForeground(false) from
+        // stripping foreground audio-focus rights before ExoPlayer.play() starts.
+        if (!startInForegroundRequired && !session.player.currentTimeline.isEmpty) {
+            val result = SettableFuture.create<Void?>()
+            notificationHandler.post {
+                val player = session.player
+                val isReadyOrBuffering =
+                    player.playbackState == Player.STATE_READY ||
+                        player.playbackState == Player.STATE_BUFFERING
+                if (
+                    serviceDestroyed ||
+                    PlaybackForegroundStart.shouldSkipStaleBackgroundDemotion(
+                        updateSequence = seq,
+                        latestSequence = notificationUpdateSeq,
+                        playWhenReady = player.playWhenReady,
+                        isReadyOrBuffering = isReadyOrBuffering,
+                    )
+                ) {
+                    result.set(null)
+                } else {
+                    result.setFuture(
+                        runAndTrackNotificationUpdate(
+                            session = session,
+                            startInForegroundRequired = false,
+                        ),
+                    )
+                }
+            }
+            return result
+        }
+        return runAndTrackNotificationUpdate(session, startInForegroundRequired)
+    }
+
+    private fun runAndTrackNotificationUpdate(
+        session: MediaSession,
+        startInForegroundRequired: Boolean,
+    ): ListenableFuture<Void?> {
+        val future = super.onUpdateNotificationAsync(session, startInForegroundRequired)
+        future.addListener(
+            {
+                if (serviceDestroyed || future.isCancelled) return@addListener
+                val updated = try {
+                    future.get()
+                    true
+                } catch (_: Throwable) {
+                    false
+                }
+                playbackForegroundActive = updated &&
+                    startInForegroundRequired &&
+                    !session.player.currentTimeline.isEmpty
+            },
+            ContextCompat.getMainExecutor(this),
+        )
+        return future
+    }
+
+    private fun ensurePlaybackForeground(activePlayer: Player) {
+        if (Looper.myLooper() != Looper.getMainLooper()) return
+        val hasPlayableItems = !activePlayer.currentTimeline.isEmpty || activePlayer.mediaItemCount > 0
+        val promoted = PlaybackForegroundStart.prepareBeforePlay(
+            isForegroundActive = playbackForegroundActive,
+            castActive = castPlayback.active,
+            hasPlayableItems = hasPlayableItems,
+        ) {
+            ensurePlaybackChannel()
+            val notification = buildPrePlayNotification(activePlayer)
+            ContextCompat.startForegroundService(this, Intent(this, PlaybackService::class.java))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            } else {
+                startForeground(
+                    DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+                    notification,
+                )
+            }
+        }
+        if (promoted) {
+            notificationUpdateSeq++
+            playbackForegroundActive = true
+        }
+    }
+
+    private fun ensurePlaybackChannel() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.playback_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
+        )
+    }
+
+    private fun buildPrePlayNotification(activePlayer: Player): Notification {
+        val metadata = activePlayer.mediaMetadata
+        val title = metadata.title?.takeIf { it.isNotBlank() } ?: getString(R.string.app_name)
+        val subtitle = metadata.artist?.takeIf { it.isNotBlank() }
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_logo)
+            .setContentTitle(title)
+            .setContentText(subtitle)
+            .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setGroup(DefaultMediaNotificationProvider.GROUP_KEY)
+        mediaSession?.sessionActivity?.let { builder.setContentIntent(it) }
+        return builder.build()
+    }
+
     /**
      * Called by Android when the user swipes this app's task away from the
      * recent apps screen.
@@ -9338,6 +9478,8 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        serviceDestroyed = true
+        playbackForegroundActive = false
         runCatching { unregisterReceiver(carConnectionReceiver) }
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
@@ -9630,6 +9772,8 @@ class PlaybackService : MediaLibraryService() {
         private val onShuffleRequest: () -> Unit,
         /** A locked listener's action was refused here; tell them why. */
         private val onLockedRefusal: () -> Unit,
+        /** Promotes [PlaybackService] into foreground before forwarding local playback. */
+        private val beforeLocalPlay: (Player) -> Unit,
         private val getSubtitle: () -> String?,
     ) : ForwardingPlayer(player), CastSink {
 
@@ -9972,6 +10116,7 @@ class PlaybackService : MediaLibraryService() {
                 cast.play()
                 return
             }
+            beforeLocalPlay(this)
             super.play()
         }
 
@@ -10036,6 +10181,7 @@ class PlaybackService : MediaLibraryService() {
                 if (playWhenReady) cast.play() else cast.pause()
                 return
             }
+            if (playWhenReady) beforeLocalPlay(this)
             super.setPlayWhenReady(playWhenReady)
         }
 
