@@ -21,9 +21,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -961,13 +961,12 @@ fun <T> ChoiceAlert(
             }
         }
         val maxOptionsHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.45f).coerceIn(180.dp, 360.dp)
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = maxOptionsHeight)
-                .verticalScroll(rememberScrollState()),
+                .heightIn(max = maxOptionsHeight),
         ) {
-            options.forEach { option ->
+            items(options) { option ->
                 AlertRule()
                 ChoiceRow(
                     label = label(option),

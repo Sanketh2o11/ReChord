@@ -33,6 +33,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -273,7 +274,10 @@ private fun ReorderableSourceList(
     onReorder: (List<LyricsSource>) -> Unit,
     onToggle: (LyricsSource) -> Unit,
 ) {
-    var liveOrder by remember(order) { mutableStateOf(order) }
+    var liveOrder by remember { mutableStateOf(order) }
+    var syncedOrder by remember { mutableStateOf(order) }
+    val latestOrder by rememberUpdatedState(order)
+    val displayOrder = if (syncedOrder == order) liveOrder else order
     var draggedSource by remember { mutableStateOf<LyricsSource?>(null) }
 
     /** Distance the finger has covered since this gesture began, in pixels. */
@@ -302,6 +306,16 @@ private fun ReorderableSourceList(
     val edgeZonePx = with(density) { SOURCE_EDGE_SCROLL_ZONE.toPx() }
     val edgeSpeedPx = with(density) { SOURCE_EDGE_SCROLL_SPEED.toPx() }
 
+    LaunchedEffect(order) {
+        syncedOrder = order
+        liveOrder = order
+        draggedSource = null
+        totalDrag = 0f
+        startIndex = 0
+        lockedPitchPx = 0f
+        autoScroll.setSpeed(0f)
+    }
+
     // Because [totalDrag] and [startIndex] are the only state a swap needs
     // (see the class doc above), scrolling the card by some amount and adding
     // that same amount to [totalDrag] cancel out exactly: the row's position
@@ -315,14 +329,22 @@ private fun ReorderableSourceList(
         val pitch = lockedPitchPx
         if (pitch <= 0f) return
         var index = liveOrder.indexOf(source)
-        if (index < 0) return
+        if (index < 0 || startIndex !in liveOrder.indices) {
+            draggedSource = null
+            totalDrag = 0f
+            autoScroll.setSpeed(0f)
+            return
+        }
 
         // Held past either end the row stops there under the finger, rather
         // than running off the list and having to be dragged all the way back
         // before it answers again.
-        totalDrag = (totalDrag + delta).coerceIn(
-            -startIndex * pitch,
-            (liveOrder.lastIndex - startIndex) * pitch,
+        totalDrag = clampFixedPitchDrag(
+            currentTotalDrag = totalDrag,
+            delta = delta,
+            startIndex = startIndex,
+            itemCount = liveOrder.size,
+            pitch = pitch,
         )
 
         // A loop, not an `if`: one pointer event — or one frame of
@@ -399,7 +421,7 @@ private fun ReorderableSourceList(
             .onSizeChanged { viewportHeightPx = it.height.toFloat() }
             .verticalScroll(scrollState),
     ) {
-        liveOrder.forEach { source ->
+        displayOrder.forEach { source ->
             // Without this, Compose matches each row to its slot by position
             // rather than by which source it is — so the instant a swap moved
             // a different [LyricsSource] into the slot the finger was on,
@@ -434,7 +456,12 @@ private fun ReorderableSourceList(
                             // relocates the slot and shortens this offset by
                             // exactly as much, and the row does not budge.
                             translationY = if (dragging) {
-                                totalDrag - (liveOrder.indexOf(source) - startIndex) * lockedPitchPx
+                                val idx = liveOrder.indexOf(source)
+                                if (idx >= 0 && startIndex in liveOrder.indices) {
+                                    totalDrag - (idx - startIndex) * lockedPitchPx
+                                } else {
+                                    0f
+                                }
                             } else {
                                 0f
                             }
@@ -470,27 +497,36 @@ private fun ReorderableSourceList(
                                 .pointerInput(Unit) {
                                     detectDragGestures(
                                         onDragStart = {
+                                            if (syncedOrder != latestOrder) {
+                                                syncedOrder = latestOrder
+                                                liveOrder = latestOrder
+                                            }
+                                            val idx = liveOrder.indexOf(source)
+                                            if (idx < 0) return@detectDragGestures
                                             draggedSource = source
                                             totalDrag = 0f
-                                            startIndex = liveOrder.indexOf(source)
+                                            startIndex = idx
                                             lockedPitchPx = pitchPx
                                             autoScroll.setSpeed(0f)
                                         },
                                         onDrag = { change, delta ->
                                             change.consume()
+                                            if (draggedSource != source) return@detectDragGestures
                                             advanceDrag(delta.y)
                                         },
                                         onDragEnd = {
+                                            if (draggedSource != source) return@detectDragGestures
                                             draggedSource = null
                                             totalDrag = 0f
                                             autoScroll.setSpeed(0f)
                                             onReorder(liveOrder)
                                         },
                                         onDragCancel = {
+                                            if (draggedSource != source) return@detectDragGestures
                                             draggedSource = null
                                             totalDrag = 0f
                                             autoScroll.setSpeed(0f)
-                                            liveOrder = order
+                                            liveOrder = latestOrder
                                         },
                                     )
                                 },

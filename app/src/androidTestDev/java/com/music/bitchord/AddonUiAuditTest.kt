@@ -4,6 +4,7 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -15,12 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -59,6 +63,11 @@ class AddonUiAuditTest {
     private var cleanStart = false
     private var serverRoot = ""
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val fixtureNames = mapOf(
+        "1" to "Alpha",
+        "2" to "Beta",
+        "3" to "Gamma",
+    )
     private fun addons() = SourceRegistry.configs.value.filter { it.kind.isUserAdded }
 
     @Volatile
@@ -84,9 +93,10 @@ class AddonUiAuditTest {
                 val match = Regex("""^/addon(\d+)/manifest\.json$""").matchEntire(path)
                 if (match != null) {
                     val idx = match.groupValues[1]
+                    val name = fixtureNames[idx] ?: "Fixture $idx"
                     return MockResponse()
                         .setHeader("Content-Type", "application/json")
-                        .setBody("""{"id":"addon$idx","name":"Fixture $idx","resources":["search","stream"]}""")
+                        .setBody("""{"id":"addon$idx","name":"$name","resources":["search","stream"]}""")
                 }
                 return MockResponse().setResponseCode(404)
             }
@@ -121,29 +131,31 @@ class AddonUiAuditTest {
             val editing = remember { mutableStateOf<SourceConfig?>(null) }
             editingState = editing
             MaterialTheme {
-                Box(Modifier.hazeSource(haze)) {
-                    SourcesScreen(
-                        contentPadding = PaddingValues(0.dp),
-                        onEditSource = { editing.value = it },
-                        onChooseSourceQuality = {},
-                        onEditSourceProxy = {},
-                        onEditWebDav = {},
-                        onEditSmb = {},
-                        onConfirmJioSaavn = {},
-                    )
-                }
-                editing.value?.let { config ->
-                    SourceEditorAlert(
-                        hazeState = haze,
-                        config = config,
-                        onDismiss = { editing.value = null },
-                        onSaved = { editing.value = null },
-                        onDelete = {
-                            SourceRegistry.remove(config.id)
-                            editing.value = null
-                        },
-                        scope = scope,
-                    )
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().hazeSource(haze)) {
+                        SourcesScreen(
+                            contentPadding = PaddingValues(0.dp),
+                            onEditSource = { editing.value = it },
+                            onChooseSourceQuality = {},
+                            onEditSourceProxy = {},
+                            onEditWebDav = {},
+                            onEditSmb = {},
+                            onConfirmJioSaavn = {},
+                        )
+                    }
+                    editing.value?.let { config ->
+                        SourceEditorAlert(
+                            hazeState = haze,
+                            config = config,
+                            onDismiss = { editing.value = null },
+                            onSaved = { editing.value = null },
+                            onDelete = {
+                                SourceRegistry.remove(config.id)
+                                editing.value = null
+                            },
+                            scope = scope,
+                        )
+                    }
                 }
             }
         }
@@ -171,16 +183,19 @@ class AddonUiAuditTest {
             SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Beta", baseUrl = server.url("/addon2").toString()))
         }
         ui.setContent {
+            val haze = remember { HazeState() }
             MaterialTheme {
-                SourcesScreen(
-                    contentPadding = PaddingValues(0.dp),
-                    onEditSource = {},
-                    onChooseSourceQuality = {},
-                    onEditSourceProxy = {},
-                    onEditWebDav = {},
-                    onEditSmb = {},
-                    onConfirmJioSaavn = {},
-                )
+                Box(Modifier.fillMaxSize().hazeSource(haze)) {
+                    SourcesScreen(
+                        contentPadding = PaddingValues(0.dp),
+                        onEditSource = {},
+                        onChooseSourceQuality = {},
+                        onEditSourceProxy = {},
+                        onEditWebDav = {},
+                        onEditSmb = {},
+                        onConfirmJioSaavn = {},
+                    )
+                }
             }
         }
 
@@ -195,17 +210,75 @@ class AddonUiAuditTest {
         ui.waitUntil(5_000) { addons().size == 3 }
         ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(3)
 
-        // Cancel a drag on the first row; stale `addons` capture must not drop Gamma.
+        // Cancel a drag on the first row; synced liveOrder must not drop Gamma.
         val handle = ui.onAllNodesWithContentDescription(handleDesc)[0]
         handle.performScrollTo()
         handle.performTouchInput {
             down(center)
-            moveBy(Offset(0f, 60f))
-            moveBy(Offset(0f, 60f))
+            moveBy(Offset(0f, viewConfiguration.touchSlop + 4f))
+            moveBy(Offset(0f, 80f))
             cancel()
         }
         ui.waitForIdle()
 
+        ui.onNodeWithText("Alpha").assertExists()
+        ui.onNodeWithText("Beta").assertExists()
+        ui.onNodeWithText("Gamma").assertExists()
+        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(3)
+    }
+
+    @Test
+    fun dragExistingRowAfterAddonAddedReordersAllThreeRows() {
+        ui.runOnUiThread {
+            SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Alpha", baseUrl = server.url("/addon1").toString()))
+            SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Beta", baseUrl = server.url("/addon2").toString()))
+        }
+        ui.setContent {
+            val haze = remember { HazeState() }
+            MaterialTheme {
+                Box(Modifier.fillMaxSize().hazeSource(haze)) {
+                    SourcesScreen(
+                        contentPadding = PaddingValues(0.dp),
+                        onEditSource = {},
+                        onChooseSourceQuality = {},
+                        onEditSourceProxy = {},
+                        onEditWebDav = {},
+                        onEditSmb = {},
+                        onConfirmJioSaavn = {},
+                    )
+                }
+            }
+        }
+
+        val handleDesc = context.getString(R.string.drag_to_reorder)
+        ui.waitUntil(5_000) { addons().size == 2 }
+        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(2)
+
+        ui.runOnUiThread {
+            SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = "Gamma", baseUrl = server.url("/addon3").toString()))
+        }
+        ui.waitUntil(5_000) { addons().size == 3 }
+        ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(3)
+
+        ui.onNodeWithText("Beta").performScrollTo()
+        ui.onNodeWithText("Alpha").performScrollTo()
+        ui.waitForIdle()
+
+        val alphaY = ui.onNodeWithText("Alpha").fetchSemanticsNode().boundsInRoot.center.y
+        val betaY = ui.onNodeWithText("Beta").fetchSemanticsNode().boundsInRoot.center.y
+        val stepPx = betaY - alphaY
+        assertTrue("Expected Beta below Alpha (stepPx=$stepPx)", stepPx > 0f)
+
+        ui.onAllNodesWithContentDescription(handleDesc)[0].performTouchInput {
+            down(center)
+            moveBy(Offset(0f, viewConfiguration.touchSlop + 4f))
+            moveBy(Offset(0f, stepPx))
+            up()
+        }
+
+        ui.waitUntil(5_000) { addons().map { it.label } == listOf("Beta", "Alpha", "Gamma") }
+        ui.onNodeWithText("Alpha").assertExists()
+        ui.onNodeWithText("Beta").assertExists()
         ui.onNodeWithText("Gamma").assertExists()
         ui.onAllNodesWithContentDescription(handleDesc).assertCountEquals(3)
     }
@@ -216,7 +289,8 @@ class AddonUiAuditTest {
         ui.setContent {
             val haze = remember { HazeState() }
             MaterialTheme {
-                Box(Modifier.hazeSource(haze)) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().hazeSource(haze))
                     ChoiceAlert(
                         hazeState = haze,
                         title = "Quality",
@@ -233,7 +307,8 @@ class AddonUiAuditTest {
 
         ui.waitForIdle()
         ui.onNodeWithText(context.getString(R.string.cancel)).assertIsDisplayed()
-        ui.onNodeWithText("Quality Option 40").performScrollTo().assertIsDisplayed()
+        ui.onNode(hasScrollAction()).performScrollToNode(hasText("Quality Option 40"))
+        ui.onNodeWithText("Quality Option 40").assertIsDisplayed()
     }
 
     @Test
@@ -245,7 +320,8 @@ class AddonUiAuditTest {
             var open by remember { mutableStateOf(true) }
             dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             MaterialTheme {
-                Box(Modifier.hazeSource(haze)) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().hazeSource(haze))
                     if (open) {
                         ConfirmationAlert(
                             hazeState = haze,

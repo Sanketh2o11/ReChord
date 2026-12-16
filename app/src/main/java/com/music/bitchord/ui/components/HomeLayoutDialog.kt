@@ -186,8 +186,10 @@ private fun ReorderableHomeSectionList(
     onReorder: (List<HomeSectionPref>) -> Unit,
     onToggle: (HomeSectionPref) -> Unit,
 ) {
-    var liveOrder by remember(order) { mutableStateOf(order) }
+    var liveOrder by remember { mutableStateOf(order) }
+    var syncedOrder by remember { mutableStateOf(order) }
     val latestOrder by rememberUpdatedState(order)
+    val displayOrder = if (syncedOrder == order) liveOrder else order
     var draggedKey by remember { mutableStateOf<String?>(null) }
 
     /** Distance the finger has covered since this gesture began, in pixels. */
@@ -210,6 +212,8 @@ private fun ReorderableHomeSectionList(
     val edgeSpeedPx = with(density) { HOME_EDGE_SCROLL_SPEED.toPx() }
 
     LaunchedEffect(order) {
+        syncedOrder = order
+        liveOrder = order
         draggedKey = null
         totalDrag = 0f
         startIndex = 0
@@ -293,7 +297,7 @@ private fun ReorderableHomeSectionList(
             .onSizeChanged { viewportHeightPx = it.height.toFloat() }
             .verticalScroll(scrollState),
     ) {
-        liveOrder.forEach { section ->
+        displayOrder.forEach { section ->
             // Keyed by the section, not the slot: a swap must carry the row's
             // gesture coroutine with it rather than rebuild it in place.
             key(section.key) {
@@ -342,6 +346,10 @@ private fun ReorderableHomeSectionList(
                                 .pointerInput(Unit) {
                                     detectDragGestures(
                                         onDragStart = {
+                                            if (syncedOrder != latestOrder) {
+                                                syncedOrder = latestOrder
+                                                liveOrder = latestOrder
+                                            }
                                             val idx = liveOrder.indexOfFirst { it.key == section.key }
                                             if (idx < 0) return@detectDragGestures
                                             draggedKey = section.key

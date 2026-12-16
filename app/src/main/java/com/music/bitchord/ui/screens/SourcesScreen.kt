@@ -526,8 +526,10 @@ private fun ReorderableAddons(
         return
     }
 
-    var liveOrder by remember(addons) { mutableStateOf(addons) }
+    var liveOrder by remember { mutableStateOf(addons) }
+    var syncedAddons by remember { mutableStateOf(addons) }
     val latestAddons by rememberUpdatedState(addons)
+    val displayOrder = if (syncedAddons == addons) liveOrder else addons
     var dragged by remember { mutableStateOf<String?>(null) }
 
     /** Distance the finger has covered since this gesture began, in pixels. */
@@ -549,6 +551,8 @@ private fun ReorderableAddons(
     var slotShift by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(addons) {
+        syncedAddons = addons
+        liveOrder = addons
         heights.keys.retainAll(addons.mapTo(mutableSetOf()) { it.id })
         dragged = null
         totalDrag = 0f
@@ -557,7 +561,7 @@ private fun ReorderableAddons(
         lockedHeights = emptyMap()
     }
 
-    liveOrder.forEachIndexed { index, config ->
+    displayOrder.forEachIndexed { index, config ->
         // Keyed on the config's id so this composable — gesture and all —
         // follows that addon from slot to slot. Matched by position instead,
         // the first swap would change the key under the finger, restart the
@@ -593,6 +597,10 @@ private fun ReorderableAddons(
                             .pointerInput(Unit) {
                                 detectDragGestures(
                                     onDragStart = {
+                                        if (syncedAddons != latestAddons) {
+                                            syncedAddons = latestAddons
+                                            liveOrder = latestAddons
+                                        }
                                         val idx = liveOrder.indexOfFirst { it.id == config.id }
                                         if (idx < 0) return@detectDragGestures
                                         dragged = config.id
