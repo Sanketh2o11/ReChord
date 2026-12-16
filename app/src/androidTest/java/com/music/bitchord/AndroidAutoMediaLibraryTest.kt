@@ -61,6 +61,9 @@ class AndroidAutoMediaLibraryTest {
     fun tearDown() {
         if (::mediaBrowser.isInitialized) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                // The service outlives this browser. Retire the queue before its files disappear.
+                mediaBrowser.stop()
+                mediaBrowser.clearMediaItems()
                 mediaBrowser.release()
             }
         }

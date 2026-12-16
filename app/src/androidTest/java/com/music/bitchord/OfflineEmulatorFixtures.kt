@@ -71,7 +71,8 @@ internal object OfflineEmulatorFixtures {
 
         val durationText = String.format(Locale.US, "%d:%02d", durationSeconds / 60, durationSeconds % 60)
         for (index in 0 until count) {
-            val videoId = "qa-offline-$index"
+            // Each temporary library owns its media IDs as well as its files.
+            val videoId = "${dir.name}-$index"
             val audioFile = File(dir, "track-$index.wav")
             val coverFile = File(dir, "cover-$index.png")
             writeToneWav(audioFile, durationSeconds = durationSeconds, freqHz = 330.0 + index * 55.0)

@@ -85,7 +85,11 @@ jobs:
             if [[ "$visible" == true ]]; then break; fi
           done
           adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$pkg"
-          timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
+          adb logcat -c
+          if ! timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2; then
+            adb logcat -d -s AutoQueueChurn ExoPlayerImplInternal AudioManager MediaSessionService AndroidRuntime | tail -250
+            exit 1
+          fi
           test "$visible" = true
       - if: always()
         uses: actions/upload-artifact@v4
