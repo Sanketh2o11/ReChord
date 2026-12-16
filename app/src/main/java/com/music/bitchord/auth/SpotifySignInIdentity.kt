@@ -127,10 +127,6 @@ internal fun applySpotifySignInIdentity(webView: WebView, settings: WebSettings)
         }
     }
 
-    if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
-        runCatching { WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet()) }
-    }
-
     if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
         runCatching {
             WebViewCompat.addDocumentStartJavaScript(

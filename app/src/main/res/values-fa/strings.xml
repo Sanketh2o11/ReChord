@@ -1364,7 +1364,8 @@
     <string name="replay_year_opener_end">شما در بیت‌کورد</string>
     <string name="replay_year_opener_detail">بیایید نگاهی به آنچه پخش کردید بیندازیم.</string>
     <string name="replay_year_minutes_start">امسال شما گوش دادید به</string>
-    <plurals name="replay_year_minutes_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_minutes_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">دقیقه</item>
         <item quantity="other">دقیقه</item>
     </plurals>
@@ -1399,15 +1400,18 @@
     <string name="replay_year_albums">آلبوم‌هایی که در آن‌ها زیستید</string>
     <string name="replay_year_months">سال شما، ماه‌به‌ماه</string>
     <string name="replay_year_discovery_start">امسال کشف کردید</string>
-    <plurals name="replay_year_songs_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_songs_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">آهنگ</item>
         <item quantity="other">آهنگ</item>
     </plurals>
-    <plurals name="replay_year_artists_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_artists_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">هنرمند</item>
         <item quantity="other">هنرمند</item>
     </plurals>
-    <plurals name="replay_year_albums_word">
+    <!-- ReplayYearSlides renders the numeric count separately above this noun. -->
+    <plurals name="replay_year_albums_word" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ImpliedQuantity">
         <item quantity="one">آلبوم</item>
         <item quantity="other">آلبوم</item>
     </plurals>
