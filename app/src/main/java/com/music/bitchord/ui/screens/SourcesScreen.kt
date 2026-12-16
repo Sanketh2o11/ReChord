@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,6 +55,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,8 +84,12 @@ import com.music.bitchord.data.sources.SourceHealth
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.ui.components.AddonEditorAlert
+import com.music.bitchord.ui.components.clampVariableHeightDrag
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -146,6 +152,7 @@ fun SourcesScreen(
 
     /** Last known reachability per source, filled in as the probes come back. */
     val health = remember { mutableStateMapOf<String, SourceHealth>() }
+    val probedKeys = remember { mutableMapOf<String, String>() }
     val losslessOutput by LosslessOutput.state.collectAsStateWithLifecycle()
 
     // Every source that has a server to reach is probed, so an addon gets a
@@ -154,18 +161,27 @@ fun SourcesScreen(
     // say why. Except an addon waiting on a lossless output: it is not to be
     // contacted at all until one is connected, and connecting one re-runs this.
     val probeKey = configs.filter { it.kind.needsServer }
-        .joinToString {
-            "${it.id}@${it.baseUrl}@${it.checkValidLossless}@" +
-                "${it.proxy.mode}@${it.proxy.protocol}@${it.proxy.host}@${it.proxy.port}@" +
-                "${it.proxy.username}@${it.proxy.password.isNotEmpty()}"
-        } + "@${losslessOutput.capable}"
+        .joinToString(transform = ::sourceProbeKey) + "@${losslessOutput.capable}"
     LaunchedEffect(probeKey) {
-        configs.filter { it.kind.needsServer && it.isComplete && !it.awaitsLosslessOutput }.forEach { config ->
+        val eligible = configs.filter { it.kind.needsServer && it.isComplete && !it.awaitsLosslessOutput }
+        val eligibleIds = eligible.mapTo(mutableSetOf()) { it.id }
+        health.keys.retainAll(eligibleIds)
+        probedKeys.keys.retainAll(eligibleIds)
+        eligible.forEach { config ->
+            if (probedKeys[config.id] != sourceProbeKey(config)) {
+                health.remove(config.id)
+            }
+        }
+        eligible.forEach { config ->
             val source = SourceRegistry.instance(config.id) ?: return@forEach
             health[config.id] = withContext(Dispatchers.IO) {
                 runCatching { source.health() }
-                    .getOrElse { SourceHealth.Unreachable(it.message ?: "Failed") }
+                    .getOrElse {
+                        if (it is CancellationException) throw it
+                        SourceHealth.Unreachable(it.message ?: "Failed")
+                    }
             }
+            probedKeys[config.id] = sourceProbeKey(config)
             // An addon names itself, so the row takes that name rather than a
             // hostname — and rather than a field asking the user to make one up.
             //
@@ -177,7 +193,13 @@ fun SourcesScreen(
             // the [configs] it is reading. A rename on the addon's side is
             // picked up the next time this screen is opened.
             if (source is AddonSource) {
-                val named = withContext(Dispatchers.IO) { runCatching { source.manifestName() }.getOrNull() }
+                val named = withContext(Dispatchers.IO) {
+                    runCatching { source.manifestName() }
+                        .getOrElse {
+                            if (it is CancellationException) throw it
+                            null
+                        }
+                }
                 if (named != null && named != config.label) {
                     // Off the stored config, not the one this pass started with:
                     // the probe above may have just refreshed it, and the user
@@ -297,7 +319,6 @@ fun SourcesScreen(
             // here, where the reason for asking is on screen.
             val waiting = configs.any { it.enabled && it.awaitsLosslessOutput }
             if (waiting && losslessOutput.bluetoothCodecUnknown) {
-                RowDivider()
                 BluetoothCodecPermissionRow()
             }
             // Headphones that offer a codec that would pass but are using
@@ -506,6 +527,7 @@ private fun ReorderableAddons(
     }
 
     var liveOrder by remember(addons) { mutableStateOf(addons) }
+    val latestAddons by rememberUpdatedState(addons)
     var dragged by remember { mutableStateOf<String?>(null) }
 
     /** Distance the finger has covered since this gesture began, in pixels. */
@@ -525,6 +547,15 @@ private fun ReorderableAddons(
 
     /** How far the dragged row's slot has moved since the gesture began: the heights of the rows it has passed. */
     var slotShift by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(addons) {
+        heights.keys.retainAll(addons.mapTo(mutableSetOf()) { it.id })
+        dragged = null
+        totalDrag = 0f
+        slotShift = 0f
+        startIndex = 0
+        lockedHeights = emptyMap()
+    }
 
     liveOrder.forEachIndexed { index, config ->
         // Keyed on the config's id so this composable — gesture and all —
@@ -562,17 +593,25 @@ private fun ReorderableAddons(
                             .pointerInput(Unit) {
                                 detectDragGestures(
                                     onDragStart = {
+                                        val idx = liveOrder.indexOfFirst { it.id == config.id }
+                                        if (idx < 0) return@detectDragGestures
                                         dragged = config.id
                                         totalDrag = 0f
                                         slotShift = 0f
-                                        startIndex = liveOrder.indexOfFirst { it.id == config.id }
+                                        startIndex = idx
                                         lockedHeights = heights.toMap()
                                     },
                                     onDrag = { change, delta ->
                                         change.consume()
+                                        if (dragged != config.id) return@detectDragGestures
                                         val height = { id: String -> lockedHeights[id] ?: 0f }
                                         var at = liveOrder.indexOfFirst { it.id == config.id }
-                                        if (at < 0 || lockedHeights.isEmpty()) return@detectDragGestures
+                                        if (at < 0 || startIndex !in liveOrder.indices || lockedHeights.isEmpty()) {
+                                            dragged = null
+                                            totalDrag = 0f
+                                            slotShift = 0f
+                                            return@detectDragGestures
+                                        }
 
                                         // Held past either end the row stops
                                         // there under the finger, rather than
@@ -582,9 +621,11 @@ private fun ReorderableAddons(
                                         // started in, taken from the current
                                         // order with the swaps undone.
                                         val others = liveOrder.filterNot { it.id == config.id }
-                                        totalDrag = (totalDrag + delta.y).coerceIn(
-                                            -others.take(startIndex).sumOf { height(it.id).toDouble() }.toFloat(),
-                                            others.drop(startIndex).sumOf { height(it.id).toDouble() }.toFloat(),
+                                        totalDrag = clampVariableHeightDrag(
+                                            currentTotalDrag = totalDrag,
+                                            delta = delta.y,
+                                            startIndex = startIndex,
+                                            otherHeights = others.map { height(it.id) },
                                         )
 
                                         // A loop, not an `if`: one pointer event
@@ -615,16 +656,18 @@ private fun ReorderableAddons(
                                         }
                                     },
                                     onDragEnd = {
+                                        if (dragged != config.id) return@detectDragGestures
                                         dragged = null
                                         totalDrag = 0f
                                         slotShift = 0f
                                         onReorder(liveOrder)
                                     },
                                     onDragCancel = {
+                                        if (dragged != config.id) return@detectDragGestures
                                         dragged = null
                                         totalDrag = 0f
                                         slotShift = 0f
-                                        liveOrder = addons
+                                        liveOrder = latestAddons
                                     },
                                 )
                             },
@@ -650,6 +693,12 @@ private fun ReorderableAddons(
  * of swapping back, so the shake in any real finger flips it back and forth for
  * as long as it is held near a crossing.
  */
+/** Identity key for source health probes so edits, proxy changes, and lossless changes re-probe cleanly. */
+private fun sourceProbeKey(config: SourceConfig): String =
+    "${config.id}@${config.baseUrl}@${config.checkValidLossless}@" +
+        "${config.proxy.mode}@${config.proxy.protocol}@${config.proxy.host}@${config.proxy.port}@" +
+        "${config.proxy.username}@${config.proxy.password.isNotEmpty()}"
+
 private const val SWAP_THRESHOLD = 0.6f
 
 /**
@@ -732,6 +781,7 @@ private fun BluetoothCodecPermissionRow() {
         if (!isGranted()) ask.launch(permission)
     }
     if (granted) return
+    RowDivider()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1130,13 +1180,19 @@ internal fun SourceEditorAlert(
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onDelete: () -> Unit,
-    scope: kotlinx.coroutines.CoroutineScope,
+    scope: kotlinx.coroutines.CoroutineScope? = null,
 ) {
-    val isNew = SourceRegistry.config(config.id) == null
-    var baseUrl by remember { mutableStateOf(config.baseUrl) }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var statusIsGood by remember { mutableStateOf(false) }
+    val fallbackScope = rememberCoroutineScope()
+    val isNew = remember(config.id) { SourceRegistry.config(config.id) == null }
+    var baseUrl by remember(config.id) { mutableStateOf(config.baseUrl) }
+    var busy by remember(config.id) { mutableStateOf(false) }
+    var status by remember(config.id) { mutableStateOf<String?>(null) }
+    var statusIsGood by remember(config.id) { mutableStateOf(false) }
+    var activeJob by remember(config.id) { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(config.id) {
+        onDispose { activeJob?.cancel() }
+    }
 
     val connected = stringResource(R.string.connected)
     val unreadable = stringResource(R.string.source_unrecognised)
@@ -1151,62 +1207,73 @@ internal fun SourceEditorAlert(
      * guessed, and the guess is exactly what this screen no longer makes.
      */
     fun run(thenSave: Boolean) {
+        if (busy) return
         busy = true
         status = null
-        scope.launch {
-            val identified = withContext(Dispatchers.IO) {
-                runCatching { SourceRegistry.identify(baseUrl.trim(), config.takeUnless { isNew }) }
-                    .getOrElse { Result.failure(it) }
-            }
-            val found = identified.getOrNull()
-            if (found == null) {
-                statusIsGood = false
-                status = identified.exceptionOrNull()?.message ?: unreadable
-                busy = false
-                return@launch
-            }
-
-            // Already here? Checked against the *identified* base rather than
-            // the typed text, so an addon's root and its manifest.json are
-            // recognised as the one source they are — which is the whole reason
-            // this runs after identification and not before it. Reported on
-            // Test as well as Save: finding out by pressing Test beats finding
-            // out by ending up with the same catalogue searched twice on every
-            // track.
-            SourceRegistry.duplicateOf(found.baseUrl, exceptId = config.id.takeUnless { isNew })
-                ?.let { existing ->
+        activeJob = (scope ?: fallbackScope).launch {
+            try {
+                val identified = withContext(Dispatchers.IO) {
+                    runCatching { SourceRegistry.identify(baseUrl.trim(), config.takeUnless { isNew }) }
+                        .getOrElse {
+                            if (it is CancellationException) throw it
+                            Result.failure(it)
+                        }
+                }
+                ensureActive()
+                val found = identified.getOrNull()
+                if (found == null) {
                     statusIsGood = false
-                    status = String.format(alreadyAdded, existing.displayName)
-                    busy = false
+                    status = identified.exceptionOrNull()?.message ?: unreadable
                     return@launch
                 }
 
-            // Identified, and now asked whether it actually works. The two are
-            // different questions: a manifest can be perfectly well formed and
-            // its server still be refusing every search.
-            val health = withContext(Dispatchers.IO) {
-                runCatching { SourceRegistry.probeCandidate(found) }
-                    .getOrElse { SourceHealth.Unreachable(it.message ?: "Failed") }
-            }
-            statusIsGood = health.isOk
-            status = when (health) {
-                is SourceHealth.Ok -> listOfNotNull(
-                    connected,
-                    found.kind.label,
-                    health.detail,
-                ).joinToString(" · ")
-                is SourceHealth.Rejected -> health.reason
-                is SourceHealth.Unreachable -> health.reason
-            }
-            busy = false
+                // Already here? Checked against the *identified* base rather than
+                // the typed text, so an addon's root and its manifest.json are
+                // recognised as the one source they are — which is the whole reason
+                // this runs after identification and not before it. Reported on
+                // Test as well as Save: finding out by pressing Test beats finding
+                // out by ending up with the same catalogue searched twice on every
+                // track.
+                SourceRegistry.duplicateOf(found.baseUrl, exceptId = config.id.takeUnless { isNew })
+                    ?.let { existing ->
+                        statusIsGood = false
+                        status = String.format(alreadyAdded, existing.displayName)
+                        return@launch
+                    }
 
-            // Saved even when the probe came back unhappy, but only once the
-            // format is known: a server that is asleep is still worth storing —
-            // that was true before and is why Test was never mandatory — while
-            // a URL nothing can be made of is not.
-            if (thenSave) {
-                if (isNew) SourceRegistry.add(found) else SourceRegistry.update(found)
-                onSaved()
+                // Identified, and now asked whether it actually works. The two are
+                // different questions: a manifest can be perfectly well formed and
+                // its server still be refusing every search.
+                val health = withContext(Dispatchers.IO) {
+                    runCatching { SourceRegistry.probeCandidate(found) }
+                        .getOrElse {
+                            if (it is CancellationException) throw it
+                            SourceHealth.Unreachable(it.message ?: "Failed")
+                        }
+                }
+                ensureActive()
+                statusIsGood = health.isOk
+                status = when (health) {
+                    is SourceHealth.Ok -> listOfNotNull(
+                        connected,
+                        found.kind.label,
+                        health.detail,
+                    ).joinToString(" · ")
+                    is SourceHealth.Rejected -> health.reason
+                    is SourceHealth.Unreachable -> health.reason
+                }
+
+                // Saved even when the probe came back unhappy, but only once the
+                // format is known: a server that is asleep is still worth storing —
+                // that was true before and is why Test was never mandatory — while
+                // a URL nothing can be made of is not.
+                if (thenSave) {
+                    if (isNew) SourceRegistry.add(found) else SourceRegistry.update(found)
+                    onSaved()
+                }
+            } finally {
+                activeJob = null
+                busy = false
             }
         }
     }

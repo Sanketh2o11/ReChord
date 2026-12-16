@@ -52,7 +52,7 @@ jobs:
           emulator @qa -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
           timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
           adb shell input keyevent 82
-          timeout 900 bash gradlew :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.AddonTransitionsTest -Pbitchord.bundleWear=false --max-workers=2
+          timeout 900 bash gradlew :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.AddonTransitionsTest,com.music.bitchord.AddonUiAuditTest -Pbitchord.bundleWear=false --max-workers=2
       - if: matrix.suite == 'device'
         run: |
           bash gradlew :app:assembleProdDebug :app:assembleProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2

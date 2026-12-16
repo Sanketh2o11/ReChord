@@ -3,6 +3,8 @@ package com.music.bitchord.ui.components
 import com.music.bitchord.R
 import com.music.bitchord.data.scrobbling.ResonanceManager
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,7 +21,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -52,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -248,6 +253,7 @@ fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
                         error = invalidCredentials
                     }
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     error = e.message ?: loginFailed
                 } finally {
                     loading = false
@@ -954,14 +960,22 @@ fun <T> ChoiceAlert(
                 )
             }
         }
-        options.forEach { option ->
-            AlertRule()
-            ChoiceRow(
-                label = label(option),
-                detail = detail(option),
-                checked = option == selected,
-                onClick = { onSelect(option) },
-            )
+        val maxOptionsHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.45f).coerceIn(180.dp, 360.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxOptionsHeight)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            options.forEach { option ->
+                AlertRule()
+                ChoiceRow(
+                    label = label(option),
+                    detail = detail(option),
+                    checked = option == selected,
+                    onClick = { onSelect(option) },
+                )
+            }
         }
         AlertRule()
         AlertAction(label = stringResource(R.string.cancel), emphasised = false, onClick = onDismiss)
@@ -1031,8 +1045,12 @@ internal fun AlertScaffold(
      * surface the reduced-blur setting uses; see [InfoAlert]'s `inOwnWindow`.
      */
     frosted: Boolean = true,
+    handleBack: Boolean = frosted,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (handleBack && LocalOnBackPressedDispatcherOwner.current != null) {
+        BackHandler(onBack = onDismiss)
+    }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 

@@ -33,6 +33,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -186,6 +187,7 @@ private fun ReorderableHomeSectionList(
     onToggle: (HomeSectionPref) -> Unit,
 ) {
     var liveOrder by remember(order) { mutableStateOf(order) }
+    val latestOrder by rememberUpdatedState(order)
     var draggedKey by remember { mutableStateOf<String?>(null) }
 
     /** Distance the finger has covered since this gesture began, in pixels. */
@@ -207,16 +209,32 @@ private fun ReorderableHomeSectionList(
     val edgeZonePx = with(density) { HOME_EDGE_SCROLL_ZONE.toPx() }
     val edgeSpeedPx = with(density) { HOME_EDGE_SCROLL_SPEED.toPx() }
 
+    LaunchedEffect(order) {
+        draggedKey = null
+        totalDrag = 0f
+        startIndex = 0
+        lockedPitchPx = 0f
+        autoScroll.setSpeed(0f)
+    }
+
     fun advanceDrag(delta: Float) {
         val dragged = draggedKey ?: return
         val pitch = lockedPitchPx
         if (pitch <= 0f) return
         var index = liveOrder.indexOfFirst { it.key == dragged }
-        if (index < 0) return
+        if (index < 0 || startIndex !in liveOrder.indices) {
+            draggedKey = null
+            totalDrag = 0f
+            autoScroll.setSpeed(0f)
+            return
+        }
 
-        totalDrag = (totalDrag + delta).coerceIn(
-            -startIndex * pitch,
-            (liveOrder.lastIndex - startIndex) * pitch,
+        totalDrag = clampFixedPitchDrag(
+            currentTotalDrag = totalDrag,
+            delta = delta,
+            startIndex = startIndex,
+            itemCount = liveOrder.size,
+            pitch = pitch,
         )
 
         while (true) {
@@ -287,7 +305,12 @@ private fun ReorderableHomeSectionList(
                         .onSizeChanged { pitchPx = it.height.toFloat() }
                         .graphicsLayer {
                             translationY = if (dragging) {
-                                totalDrag - (liveOrder.indexOfFirst { it.key == section.key } - startIndex) * lockedPitchPx
+                                val idx = liveOrder.indexOfFirst { it.key == section.key }
+                                if (idx >= 0 && startIndex in liveOrder.indices) {
+                                    totalDrag - (idx - startIndex) * lockedPitchPx
+                                } else {
+                                    0f
+                                }
                             } else {
                                 0f
                             }
@@ -319,27 +342,32 @@ private fun ReorderableHomeSectionList(
                                 .pointerInput(Unit) {
                                     detectDragGestures(
                                         onDragStart = {
+                                            val idx = liveOrder.indexOfFirst { it.key == section.key }
+                                            if (idx < 0) return@detectDragGestures
                                             draggedKey = section.key
                                             totalDrag = 0f
-                                            startIndex = liveOrder.indexOfFirst { it.key == section.key }
+                                            startIndex = idx
                                             lockedPitchPx = pitchPx
                                             autoScroll.setSpeed(0f)
                                         },
                                         onDrag = { change, delta ->
                                             change.consume()
+                                            if (draggedKey != section.key) return@detectDragGestures
                                             advanceDrag(delta.y)
                                         },
                                         onDragEnd = {
+                                            if (draggedKey != section.key) return@detectDragGestures
                                             draggedKey = null
                                             totalDrag = 0f
                                             autoScroll.setSpeed(0f)
                                             onReorder(liveOrder)
                                         },
                                         onDragCancel = {
+                                            if (draggedKey != section.key) return@detectDragGestures
                                             draggedKey = null
                                             totalDrag = 0f
                                             autoScroll.setSpeed(0f)
-                                            liveOrder = order
+                                            liveOrder = latestOrder
                                         },
                                     )
                                 },
