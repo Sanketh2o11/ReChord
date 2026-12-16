@@ -48,6 +48,10 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         coerceInputValues = true
     }
 
+    @Volatile
+    internal var released = false
+        private set
+
     private val calls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val manifests = SharedCalls<AddonManifest>(MANIFEST_TTL_MS, calls, ::logReuse)
@@ -383,6 +387,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         var authAllowed = true
         var rejectedToken: String? = null
         while (true) {
+            if (released) throw AddonUnavailable("Source changed")
             (quietUntilMs - System.currentTimeMillis()).takeIf { it > 0 }?.let { delay(it) }
 
             val auth = if (authRequired && authAllowed) authHeaders(currentUrl, rejectedToken) else emptyMap()
@@ -393,6 +398,8 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                 .build()
 
             var redirect: String? = null
+            // A backoff or token refresh can outlast the source that started it.
+            if (released) throw AddonUnavailable("Source changed")
             val wait = client.newCall(request).execute().use { response ->
                 if (response.code in 300..399) {
                     // Followed by hand because OkHttp strips only Authorization;
@@ -488,6 +495,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
      * selected.
      */
     fun clear() {
+        // Let pending callers return a normal miss instead of propagating
+        // cancellation from this shared scope into a playback or UI coroutine.
+        released = true
         manifests.clear()
         searches.clear()
         streams.clear()

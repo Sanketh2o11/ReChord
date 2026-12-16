@@ -151,8 +151,10 @@ object SourceRegistry {
      * state — a module whose index has already been fetched — keeps it across
      * tracks instead of re-probing on every resolve.
      */
+    @Volatile
     private var instances: Map<String, MusicSource> = emptyMap()
 
+    @Synchronized
     fun init(context: Context) {
         // Same repair and degradation as AuthStore; see EncryptedPrefs.
         prefs = EncryptedPrefs.open(context, "bitchord_sources", "bitchord_sources_plain")
@@ -165,13 +167,13 @@ object SourceRegistry {
         // process dies after recording the marker but before recording the
         // disabled source, the next launch would otherwise believe the forced
         // opt-out had already happened and silently restore the old on state.
-        publish(after, persist = false)
         if (after != stored || !jioOptInMigrationDone) {
             prefs.edit()
                 .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
                 .putBoolean(KEY_JIOSAAVN_OPT_IN_V1, true)
                 .apply()
         }
+        publish(after, persist = false)
     }
 
     /**
@@ -195,8 +197,15 @@ object SourceRegistry {
 
         // The retired built-in module is removed, while a custom module entered
         // by the user is preserved.
+        val ids = mutableSetOf<String>()
         return seeded
             .filterNot { it.kind == SourceKind.MODULE }
+            .distinct()
+            .map { source ->
+                // Keep distinct endpoints even when a corrupt save reused a row key.
+                if (source.id.isNotBlank() && ids.add(source.id)) source
+                else source.copy(id = UUID.randomUUID().toString().also { ids.add(it) })
+            }
             .map { config ->
                 when {
                     config.kind == SourceKind.YOUTUBE && !config.enabled -> config.copy(enabled = true)
@@ -232,6 +241,7 @@ object SourceRegistry {
      * stream is budgeted further by [activeForPlayback]; downloads deliberately
      * apply no connection-quality ceiling — see [SourceResolver.forDownload].
      */
+    @Synchronized
     fun active(): List<MusicSource> {
         val unverified = AddonAuth.standingRefusal() != null
         return enabledConfigs(configs.value)
@@ -251,6 +261,7 @@ object SourceRegistry {
      * [active], minus the addons whose manifest said `allowDownloads: 0`. A
      * download walks this instead, so the next source in line serves it.
      */
+    @Synchronized
     fun activeForDownload(): List<MusicSource> =
         active().filter { config(it.configId)?.allowDownloads != false }
 
@@ -291,13 +302,16 @@ object SourceRegistry {
      * because nothing about where it points has changed, and this is called
      * from inside that source's own requests.
      */
-    fun updatePolicy(
-        configId: String,
+    @Synchronized
+    internal fun updatePolicy(
+        source: AddonSource,
         allowDownloads: Boolean,
         checkValidLossless: Boolean,
         qualityOptions: List<AddonQualityOption>,
         bitchordAuth: Boolean,
     ) {
+        val configId = source.configId
+        if (instances[configId] !== source) return
         val current = config(configId) ?: return
         if (current.allowDownloads == allowDownloads &&
             current.checkValidLossless == checkValidLossless &&
@@ -333,7 +347,10 @@ object SourceRegistry {
      * and so cannot declare `bitchordAuth`. The other stored policy is left as
      * it was: there is nothing new to replace it with.
      */
-    fun markAddonOutdated(configId: String) {
+    @Synchronized
+    internal fun markAddonOutdated(source: AddonSource) {
+        val configId = source.configId
+        if (instances[configId] !== source) return
         val current = config(configId) ?: return
         if (current.bitchordAuth == false) return
         TrackLog.d(TAG, "${current.displayName}: no usable manifest, so it can't declare bitchordAuth")
@@ -366,19 +383,22 @@ object SourceRegistry {
      * in force — the same test as [activeForPlayback], asked of a stream that
      * was found earlier, under whatever ceiling applied then.
      *
-     * Null or unknown is a yes: a stream that names no source is YouTube's own,
-     * and YouTube is permitted on every rung.
+     * Only an untagged stream defaults to YouTube. A removed source cannot
+     * supply a cached URL for a later open.
      */
     fun permitsForPlayback(
         configId: String?,
         ceiling: AudioQuality = AppSettings.effectiveAudioQuality,
     ): Boolean {
-        val kind = configId?.let { config(it)?.kind } ?: return true
-        return ceiling.permits(kind)
+        if (configId == null) return true
+        val source = config(configId) ?: return false
+        return source.enabled && ceiling.permits(source.kind)
     }
 
+    @Synchronized
     fun instance(configId: String): MusicSource? = instances[configId]
 
+    @Synchronized
     fun config(configId: String): SourceConfig? = configs.value.firstOrNull { it.id == configId }
 
     /**
@@ -399,12 +419,20 @@ object SourceRegistry {
 
     // ── Editing ─────────────────────────────────────────────────────────
 
-    fun add(config: SourceConfig) = publish(configs.value + config.tidied())
+    @Synchronized
+    fun add(config: SourceConfig) {
+        val next = config.tidied()
+        if (next.id.isBlank() || config(next.id) != null || duplicateOf(next.baseUrl) != null) return
+        publish(configs.value + next)
+    }
 
-    fun update(config: SourceConfig) =
-        config.tidied().let { tidied ->
-            publish(configs.value.map { if (it.id == tidied.id) tidied else it })
-        }
+    @Synchronized
+    fun update(config: SourceConfig) {
+        val current = config(config.id) ?: return
+        val next = config.tidied()
+        if (next == current || duplicateOf(next.baseUrl, next.id) != null) return
+        publish(configs.value.map { if (it.id == next.id) next else it })
+    }
 
     /**
      * The config as it should be stored, rather than as it was typed.
@@ -427,6 +455,7 @@ object SourceRegistry {
             copy(proxy = proxy.normalized())
         }
 
+    @Synchronized
     fun remove(configId: String) {
         val target = config(configId) ?: return
         if (target.kind in BUILT_IN_KINDS) return
@@ -444,6 +473,7 @@ object SourceRegistry {
      * its own off position is worse than no switch, so it isn't offered one:
      * see [SourcesScreen][com.music.bitchord.ui.screens.SourcesScreen].
      */
+    @Synchronized
     fun setEnabled(configId: String, enabled: Boolean) {
         if (!enabled && config(configId)?.kind == SourceKind.YOUTUBE) return
         publish(configs.value.map { if (it.id == configId) it.copy(enabled = enabled) else it })
@@ -465,19 +495,20 @@ object SourceRegistry {
      * deleting the rest. Everything that is not an addon keeps its place, since
      * its rank is decided by its kind and is not the user's to set.
      */
+    @Synchronized
     fun reorderAddons(orderedIds: List<String>) {
         val addons = configs.value.filter { it.kind.isUserAdded }
         if (addons.size < 2) return
         val byId = addons.associateBy { it.id }
-        val moved = orderedIds.mapNotNull(byId::get)
+        val moved = orderedIds.distinct().mapNotNull(byId::get)
         val missed = addons.filterNot { config -> moved.any { it.id == config.id } }
         val reordered = moved + missed
         if (reordered.map { it.id } == addons.map { it.id }) return
-        publish(reordered + configs.value.filterNot { it.kind.isUserAdded })
+        val order = reordered.iterator()
+        publish(configs.value.map { if (it.kind.isUserAdded) order.next() else it })
     }
 
     private fun publish(next: List<SourceConfig>, persist: Boolean = true) {
-        configs.value = next
         val proxyRoutes = next
             .filter { it.kind.isUserAdded && it.baseUrl.isNotBlank() }
             .mapNotNull { config ->
@@ -490,15 +521,22 @@ object SourceRegistry {
                     )
                 }
             }
-        if (ProxyRouter.setSourceRoutes(proxyRoutes)) Http.evictConnections()
-        // Rebuilt against the previous map so that an untouched source keeps
-        // the instance it already had, rather than being replaced by an
-        // identical-but-cold one every time an unrelated row is toggled.
         val previous = instances
-        instances = next.associate { config ->
+        val rebuilt = next.associate { config ->
             val existing = previous[config.id]?.takeIf { it.configuredBy(config) }
             config.id to (existing ?: build(config))
         }
+        if (ProxyRouter.setSourceRoutes(proxyRoutes)) {
+            // Closing an idle TLS socket can write to the network. Edits originate
+            // on Main, but the old route must be evicted before the new one is used.
+            Http.client.dispatcher.executorService.submit { Http.evictConnections() }.get()
+        }
+        if (persist && ::prefs.isInitialized) {
+            prefs.edit()
+                .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), next))
+                .apply()
+        }
+        instances = rebuilt
         // Whatever the rebuild above left behind, told so. An addon that was
         // edited or removed is holding a manifest, a set of search answers and
         // a handful of stream URLs that all describe the server it used to
@@ -509,11 +547,8 @@ object SourceRegistry {
         previous.values.filterNot { it in instances.values }
             .filterIsInstance<AddonSource>()
             .forEach { it.release() }
-        if (persist && ::prefs.isInitialized) {
-            prefs.edit()
-                .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), next))
-                .apply()
-        }
+        // A collector can resume inline and even start another edit.
+        configs.value = next
     }
 
     /**
@@ -612,7 +647,14 @@ object SourceRegistry {
      * old address, which is precisely the state the user is in the middle of
      * correcting.
      */
-    suspend fun probeCandidate(config: SourceConfig): SourceHealth = build(config).health()
+    suspend fun probeCandidate(config: SourceConfig): SourceHealth {
+        val candidate = build(config)
+        return try {
+            candidate.health()
+        } finally {
+            (candidate as? AddonSource)?.release()
+        }
+    }
 
     private fun build(config: SourceConfig): MusicSource = when (config.kind) {
         SourceKind.ADDON -> AddonSource(config)

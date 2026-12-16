@@ -68,7 +68,10 @@ class AddonSource(
     // ── Manifest policy ───────────────────────────────────────────────────
 
     /** The stored config as it is now: the manifest switches change without this source being rebuilt. */
-    private val live: SourceConfig get() = SourceRegistry.config(config.id) ?: config
+    private val live: SourceConfig
+        get() = if (SourceRegistry.instance(config.id) === this) SourceRegistry.config(config.id) ?: config else config
+
+    private val released get() = client.released
 
     /**
      * True while this addon asked for a lossless output (`checkValidLossless`)
@@ -77,6 +80,7 @@ class AddonSource(
      * queued track names its source directly and arrives here regardless.
      */
     private fun shutOut(what: String): Boolean {
+        if (released) return true
         if (!live.awaitsLosslessOutput) return false
         TrackLog.d(TAG, "${config.displayName}: no lossless output connected; not asking it for $what")
         return true
@@ -132,7 +136,7 @@ class AddonSource(
             },
             onFailure = { failure ->
                 if (failure is AddonException) {
-                    SourceRegistry.markAddonOutdated(config.id)
+                    SourceRegistry.markAddonOutdated(this@AddonSource)
                     false
                 } else {
                     null
@@ -142,7 +146,7 @@ class AddonSource(
 
     private fun recordPolicy(manifest: AddonManifest) =
         SourceRegistry.updatePolicy(
-            config.id,
+            this,
             manifest.downloadsAllowed,
             manifest.requiresLosslessOutput,
             manifest.qualityOptions,
@@ -165,10 +169,13 @@ class AddonSource(
         if (config.baseUrl.isBlank()) {
             return@withContext SourceHealth.Rejected("An addon URL is required")
         }
+        if (released) return@withContext SourceHealth.Unreachable("Source changed")
         if (shutOut("a health check")) {
             return@withContext SourceHealth.Rejected(NEEDS_LOSSLESS_OUTPUT)
         }
-        client.manifest().fold(
+        val response = client.manifest()
+        if (released) return@withContext SourceHealth.Unreachable("Source changed")
+        val health = response.fold(
             onSuccess = { manifest ->
                 recordPolicy(manifest)
                 // An addon that asks for auth is still not usable if this device
@@ -197,7 +204,7 @@ class AddonSource(
                 // healthy the moment it does. It has nowhere to declare
                 // `bitchordAuth`, though, so it is recorded as out of date and
                 // the row flags that on its own line.
-                if (failure is AddonException) SourceRegistry.markAddonOutdated(config.id)
+                if (failure is AddonException) SourceRegistry.markAddonOutdated(this@AddonSource)
                 if (client.probeSearch().isSuccess) {
                     TrackLog.d(TAG, "${config.displayName}: no manifest, but search answers")
                     return@fold SourceHealth.Ok("No manifest · search works")
@@ -211,6 +218,7 @@ class AddonSource(
                 }
             },
         )
+        if (released) SourceHealth.Unreachable("Source changed") else health
     }
 
     /**
@@ -226,7 +234,7 @@ class AddonSource(
      * this reads what the probe already fetched.
      */
     suspend fun manifestName(): String? =
-        if (shutOut("its name")) null else client.manifest().getOrNull()?.displayName?.ifBlank { null }
+        if (shutOut("its name")) null else client.manifest().getOrNull()?.displayName?.takeIf { !released && it.isNotBlank() }
 
     // ── Search ────────────────────────────────────────────────────────────
 
@@ -272,6 +280,7 @@ class AddonSource(
                 TrackLog.w(TAG, "${config.displayName}: search failed — ${failure.message}")
                 return@withContext emptyList()
             }
+            if (released) return@withContext emptyList()
             tracks.asSequence()
                 .filter { it.id.isNotBlank() && it.title.isNotBlank() }
                 .take(limit)
@@ -322,6 +331,7 @@ class AddonSource(
             if (!admitted("a stream")) return@withContext null
             val tier = request.tier
             val result = client.stream(trackId, tier, stereoOnly)
+            if (released) return@withContext null
             val answer = result.getOrNull()
 
             if (answer == null) {
@@ -496,8 +506,8 @@ class AddonSource(
 
     /** Dropped along with the source it belongs to — see [SourceRegistry.publish]. */
     fun release() {
-        rows.clear()
         client.clear()
+        rows.clear()
     }
 
     /** Forces the next completed track lookup back onto the network. */

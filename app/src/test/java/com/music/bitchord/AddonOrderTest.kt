@@ -1,8 +1,20 @@
 package com.music.bitchord
 
+import com.music.bitchord.data.Http
 import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
+import com.music.bitchord.data.settings.AudioQuality
+import com.music.bitchord.data.sources.AddonSource
+import com.music.bitchord.data.sources.addon.AddonQualityOption
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -162,5 +174,145 @@ class AddonOrderTest {
         seed("a")
         assertNull(SourceRegistry.duplicateOf(""))
         assertNull(SourceRegistry.duplicateOf("   "))
+    }
+
+    @Test
+    fun observersSeeTheMatchingInstanceOnAddAndRemoval() = runBlocking {
+        val a = addon("observe")
+        val added = async(Dispatchers.Unconfined) {
+            SourceRegistry.configs.drop(1).first()
+            SourceRegistry.instance(a.id)
+        }
+        SourceRegistry.add(a)
+        val removed = async(Dispatchers.Unconfined) {
+            SourceRegistry.configs.drop(1).first()
+            SourceRegistry.instance(a.id)
+        }
+        SourceRegistry.remove(a.id)
+        assertNotNull(added.await())
+        assertNull(removed.await())
+    }
+
+    @Test
+    fun repeatedSaveAndEquivalentManifestHaveOneRow() {
+        val a = addon("repeat")
+        SourceRegistry.add(a)
+        SourceRegistry.add(a)
+        SourceRegistry.add(addon("other").copy(baseUrl = a.baseUrl + "/manifest.json"))
+        assertEquals(listOf(a.label), addonLabels())
+    }
+
+    @Test
+    fun staleDragCannotDuplicateKeysOrMoveBuiltIns() {
+        val (a, b) = seed("a", "b")
+        val youtube = SourceRegistry.configs.value.last()
+        SourceRegistry.configs.value = listOf(a, youtube, b)
+        SourceRegistry.reorderAddons(listOf(b.id, b.id, "gone"))
+        assertEquals(listOf(b, youtube, a), SourceRegistry.configs.value)
+    }
+
+    @Test
+    fun removedSourceCannotServeCachedStreams() {
+        val a = addon("cached")
+        SourceRegistry.add(a)
+        SourceRegistry.remove(a.id)
+        assertEquals(false, SourceRegistry.permitsForPlayback(a.id, AudioQuality.LOSSLESS))
+        assertEquals(true, SourceRegistry.permitsForPlayback(null, AudioQuality.LOSSLESS))
+    }
+
+    @Test
+    fun savedQualitySurvivesSerializationAndRepeatedRowsAreRepaired() {
+        val a = addon("saved").copy(qualityOptions = listOf(AddonQualityOption("hi", "High")))
+        val restored = Json.decodeFromString(SourceConfig.serializer(), Json.encodeToString(SourceConfig.serializer(), a))
+        assertEquals(a, restored)
+        val seeded = SourceRegistry.sourcesForInit(listOf(a, restored), false)
+        assertEquals(listOf(a), seeded.filter { it.kind.isUserAdded })
+    }
+
+    @Test
+    fun unsavedProbeCannotChangeSavedPolicy() = runBlocking {
+        val a = addon("saved")
+        SourceRegistry.add(a)
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"id":"test","allowDownloads":0}"""))
+            val result = SourceRegistry.probeCandidate(a.copy(baseUrl = server.url("/").toString()))
+            assertEquals(true, result.isOk)
+            assertEquals(a, SourceRegistry.config(a.id))
+        }
+    }
+
+    @Test
+    fun replacingDuringProbeDiscardsOldManifest() = runBlocking {
+        MockWebServer().use { server ->
+            val a = addon("old").copy(baseUrl = server.url("/").toString())
+            SourceRegistry.add(a)
+            val source = SourceRegistry.instance(a.id) as AddonSource
+            val probe = async(Dispatchers.IO) { source.health() }
+            try {
+                assertNotNull(server.takeRequest(5, java.util.concurrent.TimeUnit.SECONDS))
+                SourceRegistry.update(a.copy(baseUrl = "https://new.example.com"))
+            } finally {
+                server.enqueue(MockResponse().setBody("""{"id":"old","allowDownloads":0}"""))
+            }
+            assertEquals(false, probe.await().isOk)
+            assertEquals(true, SourceRegistry.config(a.id)?.allowDownloads)
+        }
+    }
+
+    @Test
+    fun addingAndRemovingDoNotCloseSocketsOnTheEditingThread() {
+        val closes = java.util.concurrent.LinkedBlockingQueue<Thread>()
+        val factory = object : javax.net.SocketFactory() {
+            override fun createSocket() = object : java.net.Socket() {
+                override fun close() {
+                    if (!isClosed) closes.offer(Thread.currentThread())
+                    super.close()
+                }
+            }
+            override fun createSocket(h: String, p: Int) = error("unexpected overload")
+            override fun createSocket(h: java.net.InetAddress, p: Int) = error("unexpected overload")
+            override fun createSocket(h: String, p: Int, l: java.net.InetAddress, n: Int) = error("unexpected overload")
+            override fun createSocket(h: java.net.InetAddress, p: Int, l: java.net.InetAddress, n: Int) = error("unexpected overload")
+        }
+        val client = Http.transportClient.newBuilder().socketFactory(factory).build()
+        MockWebServer().use { server ->
+            val a = addon("socket")
+            fun warmPool() {
+                server.enqueue(MockResponse().setBody("ok"))
+                client.newCall(okhttp3.Request.Builder().url(server.url("/")).build()).execute().use {
+                    assertEquals("ok", it.body.string())
+                }
+            }
+            warmPool()
+            SourceRegistry.add(a)
+            val addThread = closes.poll(5, java.util.concurrent.TimeUnit.SECONDS)
+            warmPool()
+            SourceRegistry.remove(a.id)
+            val removeThread = closes.poll(5, java.util.concurrent.TimeUnit.SECONDS)
+            for (thread in listOf(addThread, removeThread)) {
+                assertNotNull(thread)
+                org.junit.Assert.assertNotSame(Thread.currentThread(), thread)
+            }
+        }
+    }
+
+    @Test
+    fun removingDuringProbeStopsRedirectsAndFallbackSearch() = runBlocking {
+        MockWebServer().use { server ->
+            val a = addon("redirect").copy(baseUrl = server.url("/").toString())
+            SourceRegistry.add(a)
+            val source = SourceRegistry.instance(a.id) as AddonSource
+            val probe = async(Dispatchers.IO) { source.health() }
+            try {
+                assertNotNull(server.takeRequest(5, java.util.concurrent.TimeUnit.SECONDS))
+                SourceRegistry.remove(a.id)
+            } finally {
+                server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "/other"))
+                server.enqueue(MockResponse().setBody("""{"id":"old"}"""))
+            }
+            probe.await()
+            assertEquals(1, server.requestCount)
+            assertNull(SourceRegistry.config(a.id))
+        }
     }
 }
