@@ -11101,11 +11101,14 @@ class PlaybackService : MediaLibraryService() {
             // Nothing playable (offline voice, an empty search): fail and keep the queue,
             // rather than hand the player items with no stream.
             if (resolved.isEmpty()) throw NothingToPlayException()
-            // A new plain queue replaces whatever album was playing, as the phone's own
-            // playSongs does; left registered, that album topped itself up behind it.
-            // Not for the app itself: playSongs has cleared it already and set up the
-            // canonical order a second clear would wipe.
-            if (controller.packageName != packageName) {
+            // A browser can share our package. playSongs already cleared the old
+            // window and stamped every entry before installing its canonical order.
+            // Check the original items, since resolution expands folder IDs into songs.
+            val clearContext = BoundedQueueEdits.clearForPlainReplacement(
+                samePackage = controller.packageName == packageName,
+                hasQueueEntryIds = mediaItems.all { it.mediaMetadata.extras?.getString(EXTRA_QUEUE_ENTRY_ID) != null },
+            )
+            if (clearContext) {
                 withContext(Dispatchers.Main) { clearBoundedContext() }
             }
             val validIndex = startIndex.coerceIn(0, (resolved.size - 1).coerceAtLeast(0))

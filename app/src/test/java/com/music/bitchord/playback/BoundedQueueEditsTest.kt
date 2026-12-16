@@ -9,6 +9,26 @@ import org.junit.Test
 class BoundedQueueEditsTest {
 
     @Test
+    fun `same package downloads replacement cannot refill from an old browse window`() {
+        val old = listOf("old-0", "old-1", "old-2")
+        val downloads = listOf("new-0", "new-1", "new-2")
+        val window = QueueWindow(old.size).startAt(0)
+        val clear = BoundedQueueEdits.clearForPlainReplacement(samePackage = true, hasQueueEntryIds = false)
+        // None of the new downloads maps to an entry in the old window.
+        val additions = if (clear) emptyList() else BoundedQueuePlanner.topUpEntries(
+            window, materialized = emptyList(), repeatAll = false,
+        )
+        assertEquals(downloads, downloads + additions.map { old[it.canonicalIndex] })
+    }
+
+    @Test
+    fun `only a fully stamped in-app queue keeps its canonical shuffle order`() {
+        assertFalse(BoundedQueueEdits.clearForPlainReplacement(samePackage = true, hasQueueEntryIds = true))
+        assertTrue(BoundedQueueEdits.clearForPlainReplacement(samePackage = false, hasQueueEntryIds = true))
+        assertTrue(BoundedQueueEdits.clearForPlainReplacement(samePackage = false, hasQueueEntryIds = false))
+    }
+
+    @Test
     fun `latest shuffle wins while refresh and top up coalesce`() {
         var state = BoundedQueueEditState()
         state = BoundedQueueEdits.requestShuffle(state, desiredShuffle = true)

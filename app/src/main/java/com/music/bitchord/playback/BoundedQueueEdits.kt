@@ -45,6 +45,9 @@ data class BoundedQueueSettlement(
  */
 object BoundedQueueEdits {
 
+    internal fun clearForPlainReplacement(samePackage: Boolean, hasQueueEntryIds: Boolean): Boolean =
+        !samePackage || !hasQueueEntryIds
+
     fun requestShuffle(
         state: BoundedQueueEditState,
         desiredShuffle: Boolean,

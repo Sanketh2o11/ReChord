@@ -6,6 +6,7 @@ import androidx.media3.session.MediaBrowser
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.music.bitchord.playback.BoundedContextRequests
 import com.music.bitchord.playback.PlaybackService
 import com.music.bitchord.playback.QueueShuffle
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +15,7 @@ import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -199,17 +201,44 @@ class AndroidAutoMediaLibraryTest {
     }
 
     /** Plays [mediaId] as a car or the Google app's card would, and returns the queue it left. */
-    private suspend fun playFromId(mediaId: String): List<String> {
+    private suspend fun playFromId(mediaId: String, expectedIds: List<String>? = null): List<String> {
         withContext(Dispatchers.Main) {
             mediaBrowser.setMediaItem(androidx.media3.common.MediaItem.Builder().setMediaId(mediaId).build())
             mediaBrowser.prepare()
         }
         repeat(60) {
             val ids = withContext(Dispatchers.Main) { (0 until mediaBrowser.mediaItemCount).map { mediaBrowser.getMediaItemAt(it).mediaId } }
-            if (ids.isNotEmpty() && ids.none { it == mediaId }) return ids
+            if (ids.isNotEmpty() && ids.none { it == mediaId } &&
+                (expectedIds == null || ids.any { it in expectedIds })) return ids
             Thread.sleep(250)
         }
         return emptyList()
+    }
+
+    @Test
+    fun downloadsReplaceThePreviousBrowseWindowInTheSamePackage() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val rows = withContext(Dispatchers.Main) {
+            mediaBrowser.getChildren("downloads", 0, 50, null).get(15, TimeUnit.SECONDS)
+        }.value.orEmpty()
+        val row = rows.first { com.music.bitchord.playback.parseAutoBrowseRowId(it.mediaId) != null }
+        val oldIds = requireNotNull(fixtureScope).videoIds
+        assertTrue(playFromId(row.mediaId).any { it in oldIds })
+        assertNotNull(BoundedContextRequests.snapshot.value)
+
+        OfflineEmulatorFixtures.installDownloadedTracks(context, count = 3, durationSeconds = 60).use { fresh ->
+            try {
+                val queue = playFromId("downloads", fresh.videoIds)
+                assertEquals(fresh.videoIds.toSet(), queue.toSet())
+                assertEquals(fresh.videoIds.size, queue.size)
+                assertNull("old window can still refill the queue", BoundedContextRequests.snapshot.value)
+            } finally {
+                withContext(Dispatchers.Main) {
+                    mediaBrowser.stop()
+                    mediaBrowser.clearMediaItems()
+                }
+            }
+        }
     }
 
     @Test
