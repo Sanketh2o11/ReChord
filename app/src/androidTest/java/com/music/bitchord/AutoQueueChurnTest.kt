@@ -12,13 +12,16 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.music.bitchord.playback.PlaybackService
+import com.music.bitchord.playback.QueueShuffle
 import org.junit.After
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Android Auto's queue list is fed by the platform session's queue, and a resent queue
@@ -32,16 +35,20 @@ class AutoQueueChurnTest {
 
     private var browser: MediaBrowser? = null
     private var controller: MediaController? = null
+    private var activeCallback: MediaController.Callback? = null
     private var fixtureScope: OfflineEmulatorFixtures.DownloadedFixtureScope? = null
     private val main = Handler(Looper.getMainLooper())
 
     @After
     fun tearDown() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            activeCallback?.let { controller?.unregisterCallback(it) }
+            activeCallback = null
             controller?.transportControls?.pause()
             controller?.transportControls?.stop()
             browser?.disconnect()
         }
+        QueueShuffle.disableForNextQueue()
         fixtureScope?.close()
         fixtureScope = null
     }
@@ -49,6 +56,7 @@ class AutoQueueChurnTest {
     @Test
     fun steadyPlaybackDoesNotResendTheQueue() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        QueueShuffle.disableForNextQueue()
         // Seed 60s local WAV downloads so playback stays steady across the 5s settle + 30s watch
         // window without requiring live YouTube home/stream resolution on a clean emulator.
         fixtureScope = OfflineEmulatorFixtures.installDownloadedTracks(
@@ -68,6 +76,66 @@ class AutoQueueChurnTest {
             ).also { it.connect() }
         }
         assertTrue("browser never connected", connected.await(15, TimeUnit.SECONDS))
+
+        // Clear any playback state left by an earlier instrumentation test in the same process.
+        val stopped = CountDownLatch(1)
+        var resetCallback: MediaController.Callback? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            controller = MediaController(context, browser!!.sessionToken)
+            val priorState = controller!!.playbackState?.state
+            if (priorState == null || priorState == PlaybackState.STATE_NONE || priorState == PlaybackState.STATE_STOPPED) {
+                stopped.countDown()
+            } else {
+                resetCallback = object : MediaController.Callback() {
+                    override fun onPlaybackStateChanged(state: PlaybackState?) {
+                        val s = state?.state
+                        if (s == null || s == PlaybackState.STATE_NONE || s == PlaybackState.STATE_STOPPED) {
+                            stopped.countDown()
+                        }
+                    }
+                }.also {
+                    controller!!.registerCallback(it, main)
+                    controller!!.transportControls.stop()
+                }
+            }
+        }
+        stopped.await(5, TimeUnit.SECONDS)
+        resetCallback?.let { cb ->
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                controller?.unregisterCallback(cb)
+            }
+        }
+
+        // The "downloads" folder itself is browsable-only (isPlayable = false); browse it like
+        // Android Auto does to obtain an actual playable offline song row (auto-browse:...).
+        val browsedSongId = AtomicReference<String?>(null)
+        val browsed = CountDownLatch(1)
+        val subscriptionCallback = object : MediaBrowser.SubscriptionCallback() {
+            override fun onChildrenLoaded(
+                parentId: String,
+                children: MutableList<MediaBrowser.MediaItem>,
+            ) {
+                val songId = children.firstOrNull { item ->
+                    item.isPlayable && item.mediaId?.startsWith("auto-browse:") == true
+                }?.mediaId
+                if (songId != null && browsedSongId.compareAndSet(null, songId)) {
+                    browsed.countDown()
+                }
+            }
+
+            override fun onError(parentId: String) {
+                browsed.countDown()
+            }
+        }
+        main.post {
+            browser!!.subscribe("downloads", subscriptionCallback)
+        }
+        assertTrue("downloads never loaded browsed children", browsed.await(15, TimeUnit.SECONDS))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            browser?.unsubscribe("downloads", subscriptionCallback)
+        }
+        val targetMediaId = browsedSongId.get()
+        assertNotNull("downloads returned no playable browsed song", targetMediaId)
 
         val queueChanges = AtomicInteger()
         // A resend whose rows match the last one: nothing for the car to show, but it still
@@ -101,20 +169,24 @@ class AutoQueueChurnTest {
             }
 
             override fun onPlaybackStateChanged(state: PlaybackState?) {
+                Log.i(TAG, "playback state=${state?.state} position=${state?.position} error=${state?.errorMessage}")
                 if (state?.state == PlaybackState.STATE_PLAYING) playing.countDown()
             }
         }
         main.post {
-            controller = MediaController(context, browser!!.sessionToken).also {
-                it.registerCallback(callback, main)
-                // What a voice "play music" or a tab tap sends: a whole queue to play.
-                it.transportControls.playFromMediaId("downloads", null)
-            }
+            activeCallback = callback
+            controller!!.registerCallback(callback, main)
+            // What a car row tap sends: a browsed offline song from Downloads, building its queue.
+            controller!!.transportControls.playFromMediaId(targetMediaId!!, null)
         }
         assertTrue("playback never started", playing.await(30, TimeUnit.SECONDS))
 
         // Let the queue settle (the first resend after starting is expected), then watch.
         Thread.sleep(5_000)
+        val expected = checkNotNull(fixtureScope).videoIds
+        val actual = controller?.queue.orEmpty().map { it.description.mediaId }
+        assertTrue("expected only $expected after replacement, got $actual",
+            actual.size == expected.size && actual.toSet() == expected.toSet())
         queueChanges.set(0)
         metadataChanges.set(0)
         Thread.sleep(30_000)
