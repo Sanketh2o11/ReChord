@@ -587,7 +587,7 @@ object StreamResolver {
             }
         } finally {
             // A trial whose link never got as far as the probe proved nothing.
-            ipv4Trial?.let { YouTubeAddressFamily.endTrial(it, played = false) }
+            ipv4Trial?.let { YouTubeAddressFamily.abandonTrial(it) }
         }
         // InnerTubeX found nothing at all, before visionOS had its turn.
         if (visionOsDue()) {
@@ -634,7 +634,7 @@ object StreamResolver {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            TrackLog.w(TAG, "InnerTubeX failed for $videoId: ${e.javaClass.simpleName}: ${e.message}")
+            TrackLog.w(TAG, "InnerTubeX failed for $videoId: ${e.javaClass.simpleName}")
             return null
         } ?: return null
         // Interruptible, so a hedged ask that lost the race stops reading.

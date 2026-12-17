@@ -46,7 +46,7 @@ internal object PlayabilityLog {
         if (state == "OK") return null
         val client = CLIENT_NAME.find(requestJson)?.groupValues?.get(1) ?: "?"
         val videoId = VIDEO_ID.find(requestJson)?.groupValues?.get(1)
-        val why = reason.takeIf { it.isNotEmpty() }?.let { " — ${unescape(it)}" }.orEmpty()
+        val why = unescape(reason).takeIf { it in SAFE_REASONS }?.let { " — $it" }.orEmpty()
         return videoId to "player $client: $state$why"
     }
 
@@ -56,6 +56,11 @@ internal object PlayabilityLog {
             .replace("\\\"", "\"")
             .replace("\\n", " ")
             .replace("\\\\", "\\")
+
+    // Server text may contain signed links or account details.
+    private val SAFE_REASONS = setOf(
+        "The page needs to be reloaded.", "Video unavailable", "Sign in to confirm you’re not a bot",
+    )
 
     private const val TAG = "Playability"
     private const val PEEK_BYTES = 64L * 1024

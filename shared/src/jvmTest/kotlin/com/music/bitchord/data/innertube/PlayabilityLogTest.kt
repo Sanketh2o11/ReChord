@@ -50,4 +50,12 @@ class PlayabilityLogTest {
         assertNull(videoId)
         assertEquals("player ?: UNPLAYABLE — Video unavailable", line)
     }
+
+    @Test
+    fun `arbitrary server text cannot leak signed links into logs`() {
+        val (_, line) = PlayabilityLog.describe(
+            request, head("""{"status":"ERROR","reason":"https://example.org/?token=secret"}"""),
+        )!!
+        assertEquals("player WEB_REMIX: ERROR", line)
+    }
 }

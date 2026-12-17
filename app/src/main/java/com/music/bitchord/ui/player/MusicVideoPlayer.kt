@@ -406,7 +406,7 @@ object MusicVideoEngine {
             } catch (c: CancellationException) {
                 throw c
             } catch (n: Exception) {
-                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}", about = videoId)
                 null
             }
             fallback ?: throw e

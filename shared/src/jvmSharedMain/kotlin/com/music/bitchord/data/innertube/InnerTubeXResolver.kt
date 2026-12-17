@@ -293,7 +293,7 @@ object InnerTubeXResolver {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                TrackLog.d(TAG, "signed-in $SIGNED_IN_CLIENT found nothing for $videoId: ${e.message}", about = videoId)
+                TrackLog.d(TAG, "signed-in $SIGNED_IN_CLIENT found nothing for $videoId: ${e.javaClass.simpleName}", about = videoId)
                 null
             }
             if (signedIn != null && signedIn.sabrBootstrap == null) return remember(videoId, signedIn)

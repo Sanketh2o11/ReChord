@@ -1,5 +1,7 @@
 package com.music.bitchord.data
 
+import com.music.bitchord.data.proxy.ProxyConfig
+import com.music.bitchord.data.proxy.ProxyRouter
 import java.net.InetAddress
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -93,5 +95,33 @@ class YouTubeAddressFamilyTest {
         assertEquals(both, YouTubeAddressFamily.addressesFor("lrclib.net", both))
         assertEquals(both, YouTubeAddressFamily.addressesFor("notyoutube.com", both))
         assertEquals(listOf(v6), YouTubeAddressFamily.addressesFor("music.youtube.com", listOf(v6)))
+    }
+
+    @Test
+    fun `changing networks during a trial cannot confirm the old network`() {
+        val trial = assertNotNull(YouTubeAddressFamily.beginTrial())
+        network = "mobile"
+        YouTubeAddressFamily.endTrial(trial, played = true)
+        network = "home"
+        assertFalse(YouTubeAddressFamily.ipv4Only())
+    }
+
+    @Test
+    fun `a proxy refusal cannot pin the local network`() {
+        ProxyRouter.setGlobal(ProxyConfig(enabled = true, host = "192.0.2.10", port = 8080))
+        try {
+            assertNull(YouTubeAddressFamily.beginTrial())
+            assertFalse(YouTubeAddressFamily.ipv4Only())
+        } finally {
+            ProxyRouter.setGlobal(ProxyConfig())
+        }
+    }
+
+    @Test
+    fun `a cancelled trial neither persists nor starts a cooldown`() {
+        YouTubeAddressFamily.abandonTrial(assertNotNull(YouTubeAddressFamily.beginTrial()))
+        assertFalse(YouTubeAddressFamily.ipv4Only())
+        assertNull(saved)
+        assertNotNull(YouTubeAddressFamily.beginTrial())
     }
 }

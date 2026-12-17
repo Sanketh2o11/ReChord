@@ -1,5 +1,8 @@
 package com.music.bitchord.data
 
+import com.music.bitchord.data.proxy.ProxyRouter
+import java.net.Proxy
+import java.net.URI
 import okhttp3.Dns
 import okhttp3.Interceptor
 import java.net.ConnectException
@@ -125,6 +128,7 @@ object YouTubeAddressFamily {
      *   and the refusal is the client's.
      */
     fun beginTrial(): String? {
+        if (!directRoute()) return null
         val key = networkKey()
         val now = MonotonicClock.nowMs()
         noHelpAt[key]?.let { if (now - it < TRIAL_COOLDOWN_MS) return null }
@@ -133,20 +137,36 @@ object YouTubeAddressFamily {
             ipv4Networks += key
             trials += key
         }
-        Http.evictConnections()
-        TrackLog.w(TAG, "link refused; asking again with YouTube on IPv4 only for this network (${short(key)})")
+        try {
+            Http.evictConnections()
+        } catch (e: Exception) {
+            discardTrial(key)
+            throw e
+        }
+        TrackLog.w(TAG, "link refused; asking again with YouTube on IPv4 only for this network")
         return key
     }
 
-    /** How the link minted during [beginTrial]'s trial on [key] fared. */
+    private fun discardTrial(key: String): Boolean = synchronized(this) {
+        if (!trials.remove(key)) return false
+        ipv4Networks -= key
+        true
+    }
+
+    /** A cancelled request or route change provides no evidence for a cooldown. */
+    internal fun abandonTrial(key: String) {
+        if (discardTrial(key)) Http.evictConnections()
+    }
+
     fun endTrial(key: String, played: Boolean) {
+        if (key != networkKey() || !directRoute()) return abandonTrial(key)
         if (played) {
             val saved = synchronized(this) {
                 if (!trials.remove(key)) return
                 confirmed()
             }
             persist(saved)
-            TrackLog.w(TAG, "IPv4 fixed the refusal; YouTube stays on IPv4 for this network (${short(key)})")
+            TrackLog.w(TAG, "IPv4 fixed the refusal; YouTube stays on IPv4 for this network")
         } else {
             synchronized(this) {
                 if (!trials.remove(key)) return
@@ -154,12 +174,12 @@ object YouTubeAddressFamily {
             }
             noHelpAt[key] = MonotonicClock.nowMs()
             Http.evictConnections()
-            TrackLog.w(TAG, "refused over IPv4 too; not the address family on this network (${short(key)})")
+            TrackLog.w(TAG, "refused over IPv4 too; not the address family on this network")
         }
     }
 
     private fun onConnectFailed(host: String) {
-        if (!isYouTubeHost(host)) return
+        if (!isYouTubeHost(host) || !directRoute()) return
         val key = networkKey()
         val saved = synchronized(this) {
             if (key !in ipv4Networks) return
@@ -169,7 +189,7 @@ object YouTubeAddressFamily {
         }
         persist(saved)
         noHelpAt[key] = MonotonicClock.nowMs()
-        TrackLog.w(TAG, "IPv4 could not connect to $host; YouTube back on either family here (${short(key)})")
+        TrackLog.w(TAG, "IPv4 could not connect to $host; YouTube back on either family here")
     }
 
     /** The pinned networks a trial has finished on; under the lock. */
@@ -181,8 +201,10 @@ object YouTubeAddressFamily {
         runCatching { store?.write(kept.joinToString("\n")) }
     }
 
-    /** Enough of a key to tell networks apart in a log, and nothing of what it was made from. */
-    private fun short(key: String) = key.hashCode().toUInt().toString(16)
+    // A proxy controls its own address family. Never learn a local preference from it.
+    private fun directRoute(): Boolean = listOf("music.youtube.com", "www.youtube.com", "youtubei.googleapis.com", "googlevideo.com").all {
+        ProxyRouter.selector.select(URI("https://$it/")).single() == Proxy.NO_PROXY
+    }
 
     /** For tests: every network forgotten. */
     internal fun reset() {
