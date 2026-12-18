@@ -84,6 +84,7 @@ class LikePlaylistPickerContrastTest {
             videoId = "qa-contrast-song",
             title = "Tulasi (feat. Sumant Shridhar)",
             artist = "Sumedh K",
+            thumbnailUrl = null,
             localUri = baseUri,
         )
 
