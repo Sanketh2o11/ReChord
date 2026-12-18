@@ -158,11 +158,15 @@ jobs:
           done
           adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$pkg"
           adb logcat -c
-          if ! timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2; then
+          if ! timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pandroid.enableAdditionalTestOutput=true -Pbitchord.bundleWear=false --max-workers=2; then
             adb logcat -d -s AutoQueueChurn ExoPlayerImplInternal AudioManager MediaSessionService AndroidRuntime | tail -250
             exit 1
           fi
           test "$visible" = true
+          for theme in dark light; do
+            shot=$(find app/build/outputs/connected_android_test_additional_output -type f -name "playlist-contrast-$theme.png" -size +0c -print -quit)
+            test -n "$shot" || { echo "Missing $theme playlist screenshot"; exit 1; }
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -172,6 +176,7 @@ jobs:
           path: |
             */build/test-results/**/*.xml
             app/build/outputs/androidTest-results/**/*.xml
+            app/build/outputs/connected_android_test_additional_output/**/playlist-contrast-*.png
             app/build/reports/lint-results*.xml
             launch-*.png
             screen-*.xml
