@@ -16,8 +16,8 @@ Play YouTube Music and the songs on your phone in one queue. Follow synced lyric
 [Explore ReChord](https://sanketh2o11.github.io/ReChord/)
 
 <p align="center">
-  <a href="https://github.com/Sanketh2o11/ReChord/releases/latest"><img src="docs/download.png" width="238" alt="Download the latest Android APK"></a><br>
-  <sub>Android 8.0+ · <a href="#install-or-update">Choose an APK</a> · <a href="https://github.com/Sanketh2o11/ReChord/releases">Release notes</a></sub>
+  <a href="https://github.com/Sanketh2o11/ReChord/releases/download/v1.12/ReChord-v1.12.apk"><img src="docs/download.png" width="238" alt="Download ReChord 1.12 for Android (universal APK)"></a><br>
+  <sub>Universal APK · Android 8.0+ · <a href="https://github.com/Sanketh2o11/ReChord/releases/latest">Smaller APKs</a> · <a href="https://github.com/Sanketh2o11/ReChord/releases">Release notes</a></sub>
 </p>
 
 ## Screenshots
@@ -53,7 +53,7 @@ Play YouTube Music and the songs on your phone in one queue. Follow synced lyric
 
 ReChord requires **Android 8.0 or later**. Open the [latest release](https://github.com/Sanketh2o11/ReChord/releases/latest) and expand **Assets**. Download just one APK. The phone APK does not include a Wear OS companion.
 
-**Version 1.11.1 supports ARM64 only.** For releases with multiple APKs, choose the **universal** file if you’re unsure. The smaller downloads each work on one processor type.
+The **Download** button above gives you the universal APK for ARM64, 32-bit ARM and x86_64. The smaller downloads each work on one processor type.
 
 | Your device | Look for a filename ending in |
 | --- | --- |
