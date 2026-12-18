@@ -223,6 +223,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging {
+        // Some dependencies ship x86, but our audio libraries only support x86_64 on Intel.
+        jniLibs {
+            excludes += "**/x86/*.so"
+        }
         resources {
             // SMBJ's BouncyCastle and jspecify both ship this descriptor.
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"

@@ -223,4 +223,6 @@
     <string name="mixes_yours">Tus mixes</string>
     <string name="mixes_none">Aún no hay mixes. Sigue escuchando y YouTube Music creará algunos para ti.</string>
     <string name="home_chip_empty">Ahora mismo no hay nada aquí.</string>
+    <string name="player_like_added">Se añadió a Canciones favoritas</string>
+    <string name="player_like_change">Cambiar</string>
 </resources>

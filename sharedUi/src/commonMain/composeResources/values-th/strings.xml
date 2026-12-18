@@ -223,4 +223,6 @@
     <string name="mixes_yours">มิกซ์ของคุณ</string>
     <string name="mixes_none">ยังไม่มีมิกซ์ ฟังต่อไปแล้ว YouTube Music จะสร้างมิกซ์ให้คุณ</string>
     <string name="home_chip_empty">ตอนนี้ยังไม่มีอะไรที่นี่</string>
+    <string name="player_like_added">เพิ่มลงในเพลงที่ถูกใจแล้ว</string>
+    <string name="player_like_change">เปลี่ยน</string>
 </resources>
