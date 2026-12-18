@@ -144,6 +144,7 @@ internal fun LikePlaylistPicker(
         sheetState = sheetState,
         shape = shape,
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = null,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     ) {
