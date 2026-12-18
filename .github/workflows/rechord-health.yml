@@ -1,7 +1,7 @@
 name: ReChord health
 on:
   push:
-    branches: [qa/rechord-health, 'feat/**', 'fix/**']
+    branches: [qa/rechord-health, 'feat/**', 'feature/rechord-1.12', 'fix/**']
 permissions:
   contents: read
 jobs:
@@ -32,10 +32,7 @@ jobs:
       - if: matrix.suite == 'package'
         run: |
           bash gradlew :app:assembleProdRelease -Pbitchord.bundleWear=false --max-workers=2
-          cp app/build/outputs/apk/prod/release/*arm64-v8a*.apk qa.apk
-          unzip -p qa.apk 'assets/composeResources/*/drawable/ic_logo.xml' | cmp - sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml
-          for f in Logo.svg LogoTransparent.svg; do unzip -p qa.apk assets/$f | cmp - app/src/main/assets/$f; done
-          sha256sum qa.apk
+          bash tools/verify_phone_apks.sh
       - if: matrix.suite == 'addons'
         run: |
           bash gradlew :app:assembleDevDebug :app:assembleDevDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
@@ -179,4 +176,4 @@ jobs:
             launch-*.png
             screen-*.xml
             emulator.log
-            qa.apk
+            verified-phone/

@@ -17,7 +17,7 @@ Play YouTube Music and the songs on your phone in one queue. Follow synced lyric
 
 <p align="center">
   <a href="https://github.com/Sanketh2o11/ReChord/releases/latest"><img src="docs/download.png" width="238" alt="Download the latest Android APK"></a><br>
-  <sub>Android 8.0+ · ARM64 phones · <a href="https://github.com/Sanketh2o11/ReChord/releases">Release notes</a></sub>
+  <sub>Android 8.0+ · Check release compatibility · <a href="https://github.com/Sanketh2o11/ReChord/releases">Release notes</a></sub>
 </p>
 
 ## Screenshots
@@ -50,7 +50,7 @@ Play YouTube Music and the songs on your phone in one queue. Follow synced lyric
 
 ## Install or update
 
-1. Open the [latest release](https://github.com/Sanketh2o11/ReChord/releases/latest). Under **Assets**, choose the file ending in `_arm64-v8a.apk`, not the source code archive.
+1. Open the [latest release](https://github.com/Sanketh2o11/ReChord/releases/latest). Under **Assets**, choose `ReChord-v<version>.apk` (universal) when available. It covers ARM64, 32-bit ARM and x86_64. For a smaller download, choose the matching `_arm64-v8a.apk`, `_armeabi-v7a.apk` or `_x86_64.apk`. Version 1.11.1 supports ARM64 only.
 2. Open the APK. If Android asks, allow your browser or file manager to install apps from this source.
 3. Tap **Install** or **Update**. You can turn that permission off afterward.
 

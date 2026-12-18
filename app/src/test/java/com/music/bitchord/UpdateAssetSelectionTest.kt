@@ -59,6 +59,23 @@ class UpdateAssetSelectionTest {
     ).jsonArray
 
     @Test
+    fun `each supported phone prefers its own split regardless of asset order`() {
+        val abis = listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        val names = listOf("ReChord-v1.12.apk") + abis.map { "ReChord-v1.12_$it.apk" }
+        val all = releases(names).single().jsonObject
+        for (abi in abis) {
+            val asset = AppUpdateChecker.selectUpdateApk(all, listOf(abi), "ReChord-")
+            assertEquals("ReChord-v1.12_$abi.apk", asset?.name)
+        }
+    }
+
+    @Test
+    fun `ARM32 cannot receive an ARM64 only phone release or TV fallback`() {
+        val old = releases(listOf("ReChord-v1.11.1_arm64-v8a.apk", "ReChordTV-v1.11.1.apk"))
+        assertNull(AppUpdateChecker.selectUpdateApk(old.single().jsonObject, listOf("armeabi-v7a"), "ReChord-"))
+    }
+
+    @Test
     fun `TV skips a newer release that has no TV APK`() {
         val update = AppUpdateChecker.findTvUpdate(
             releases(listOf("ReChord-v1.12.apk"), listOf("ReChord-v1.11.apk", "ReChordTV-v1.11.apk")),
