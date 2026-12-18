@@ -7,17 +7,17 @@
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-ff8875?labelColor=101526"></a>
 </p>
 
-# ReChord — Open Source Android Music Player
+# ReChord
 
-*For the songs you come back to.*
+An open-source music player for Android.
 
 Play YouTube Music and the songs on your phone in one queue. Follow synced lyrics, take a playlist offline or listen in the car with Android Auto.
 
-[Explore ReChord](https://sanketh2o11.github.io/ReChord/) · [Installation and release notes](https://github.com/Sanketh2o11/ReChord/releases/latest)
+[Explore ReChord](https://sanketh2o11.github.io/ReChord/)
 
 <p align="center">
   <a href="https://github.com/Sanketh2o11/ReChord/releases/latest"><img src="docs/download.png" width="238" alt="Download the latest Android APK"></a><br>
-  <sub>Android 8.0+ · Check release compatibility · <a href="https://github.com/Sanketh2o11/ReChord/releases">Release notes</a></sub>
+  <sub>Android 8.0+ · <a href="#install-or-update">Choose an APK</a> · <a href="https://github.com/Sanketh2o11/ReChord/releases">Release notes</a></sub>
 </p>
 
 ## Screenshots
@@ -43,6 +43,7 @@ Play YouTube Music and the songs on your phone in one queue. Follow synced lyric
 ## Features
 
 - **Discover music.** Browse mixes, start a radio station from a song, or search for an artist.
+- **Save a favorite (from 1.12).** Tap the heart in the player to add a song to **Liked Music**. Tap **Change** in the confirmation to choose playlists without leaving the player.
 - **Build your library.** Organize playlists, play local files and save music for offline listening.
 - **Follow the lyrics.** Read along with synced lyrics and translations when available.
 - **Tune playback.** Adjust the equalizer, crossfade between tracks and control playback from a home screen widget.
@@ -50,11 +51,22 @@ Play YouTube Music and the songs on your phone in one queue. Follow synced lyric
 
 ## Install or update
 
-1. Open the [latest release](https://github.com/Sanketh2o11/ReChord/releases/latest). Under **Assets**, choose `ReChord-v<version>.apk` (universal) when available. It covers ARM64, 32-bit ARM and x86_64. For a smaller download, choose the matching `_arm64-v8a.apk`, `_armeabi-v7a.apk` or `_x86_64.apk`. Version 1.11.1 supports ARM64 only.
-2. Open the APK. If Android asks, allow your browser or file manager to install apps from this source.
-3. Tap **Install** or **Update**. You can turn that permission off afterward.
+ReChord requires **Android 8.0 or later**. Open the [latest release](https://github.com/Sanketh2o11/ReChord/releases/latest) and expand **Assets**. Download just one APK. The phone APK does not include a Wear OS companion.
 
-Already using a signed ReChord release? Install the new version over it. **Don't uninstall first**: uninstalling removes app data. The phone APK does not include a Wear OS companion.
+**Version 1.11.1 supports ARM64 only.** For releases with multiple APKs, choose the **universal** file if you’re unsure. The smaller downloads each work on one processor type.
+
+| Your device | Look for a filename ending in |
+| --- | --- |
+| Any supported device | A version number followed by `.apk` (universal) |
+| 64-bit ARM phone or tablet | `_arm64-v8a.apk` |
+| 32-bit ARM phone or tablet | `_armeabi-v7a.apk` |
+| 64-bit Intel or AMD Android device | `_x86_64.apk` |
+
+**First install.** Open the APK and tap **Install**. If Android asks, allow your browser or file manager to install apps from this source. You can turn that permission off afterward.
+
+**Updating ReChord.** The in-app updater looks for a matching APK first, then tries the universal file. For a manual update, open the newer APK and tap **Update**. Keep the existing app installed to preserve your data.
+
+If installation fails, check your Android version and the APK you chose. If you [report an installation problem](https://github.com/Sanketh2o11/ReChord/issues/new/choose), include your device model, Android version, APK filename and the exact error message.
 
 ## Build from source
 
