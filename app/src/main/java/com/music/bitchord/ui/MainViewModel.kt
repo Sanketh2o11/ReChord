@@ -975,6 +975,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _playlistsLoading = MutableStateFlow(false)
     val playlistsLoading: StateFlow<Boolean> = _playlistsLoading.asStateFlow()
 
+    /** Null means the playlist could not be checked. An empty list means the song is absent. */
+    suspend fun matchingEntries(playlist: UserPlaylist, videoId: String): List<Song>? {
+        if (!_signedIn.value) return null
+        return YtMusicRepository.playlistEntries(playlist.browseId).getOrNull()
+            ?.filter { it.videoId == videoId }
+    }
+
     /** Re-fetched rather than cached for the session: playlists are edited here. */
     fun loadPlaylists() {
         if (!_signedIn.value || _playlistsLoading.value) return
@@ -1312,7 +1319,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Drops [song] from the playlist page it is being read on, and takes the
      * row out from under the reader rather than waiting for a re-fetch.
      */
-    fun removeFromPlaylist(browseId: String, song: Song) {
+    fun removeFromPlaylist(browseId: String, song: Song, onFailure: () -> Unit = {}) {
         val setVideoId = song.setVideoId ?: return
         if (!requireSignIn()) return
         val playlistId = browseId.removePrefix("VL")
@@ -1336,7 +1343,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 },
-                onFailure = {},
+                onFailure = { onFailure() },
             )
         }
     }

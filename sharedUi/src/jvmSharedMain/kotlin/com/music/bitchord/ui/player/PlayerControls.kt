@@ -19,6 +19,8 @@ import dev.chrisbanes.haze.HazeState
 import com.music.bitchord.ui.components.liveMenuFrost
 import com.music.bitchord.ui.components.MenuFrostDark
 import com.music.bitchord.playback.PlaybackPosition
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -595,7 +597,7 @@ internal fun BestPartPill(
                 }
                 .semantics { contentDescription = description },
         ) {
-            // The star and ⋯ discs' own fill over the frost, so the three
+            // The heart and ⋯ discs' own fill over the frost, so the three
             // read as one material, then the rim over both.
             Box(
                 Modifier
@@ -1120,7 +1122,7 @@ private fun QueuePlaybackPill(
 /** How much more of the ink [CircleGlyph]'s disc takes than its plain white — 0.45 at rest, 0.85 lit. */
 private const val CIRCLE_DISC_DODGE_GAIN = 2.5f
 
-/** The star and ⋯ discs' fill at rest. */
+/** The heart and ⋯ discs' fill at rest. */
 private const val CIRCLE_DISC_ALPHA = 0.18f
 
 /**
@@ -1263,7 +1265,7 @@ internal fun CircleGlyph(
 }
 
 /**
- * The star and ⋯ discs' fill at [alpha]: under the blend, the ink at a few
+ * The heart and ⋯ discs' fill at [alpha]: under the blend, the ink at a few
  * times that strength, since a dodge laid on this thinly is next to nothing.
  */
 private fun discFill(chrome: Boolean, alpha: Float = CIRCLE_DISC_ALPHA): Color =
@@ -1304,7 +1306,7 @@ internal fun Modifier.glassFrost(hazeState: HazeState?, flat: Boolean): Modifier
 
 /**
  * Glass's edge: a hairline rim, brighter along the top where the light would
- * catch it. One rim for the Best Part pill and the star and ⋯ discs, so they
+ * catch it. One rim for the Best Part pill and the heart and ⋯ discs, so they
  * read as the same material.
  */
 internal fun Modifier.glassRim(shape: Shape): Modifier = border(
@@ -2570,4 +2572,43 @@ private fun TrackAnalysisState.localizedLabel(): String = when (this) {
     TrackAnalysisState.ANALYSING -> stringResource(Res.string.analysis_in_progress)
     TrackAnalysisState.WAITING -> stringResource(Res.string.waiting)
     TrackAnalysisState.FAILED -> stringResource(Res.string.failed)
+}
+
+@Composable
+internal fun LikeReceipt(visible: Boolean, haze: HazeState?, overlay: Boolean, change: () -> Unit) {
+    val reduced by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val hold = rememberAutoMixFrostHold()
+    val chrome = LocalPlayerChrome.current
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically() + fadeIn(),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
+        Box(
+            Modifier.padding(top = 8.dp)
+                .clip(CircleShape)
+                .glassFrost(haze, flat = reduced || overlay || hold())
+                .glassRim(CircleShape),
+        ) {
+            Box(Modifier.matchParentSize().vibrantChrome(chrome).background(discFill(chrome)))
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(Res.string.player_like_added),
+                    Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    stringResource(Res.string.player_like_change),
+                    Modifier.clickable(enabled = visible, role = Role.Button, onClick = change)
+                        .padding(horizontal = 18.dp, vertical = 15.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+        }
+    }
 }

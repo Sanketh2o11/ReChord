@@ -413,7 +413,7 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
  * which nobody fills in from a phone at the moment of saving a song.
  */
 @Composable
-private fun NewPlaylistForm(
+internal fun NewPlaylistForm(
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
     onCreate: (String, PlaylistPrivacy) -> Unit,

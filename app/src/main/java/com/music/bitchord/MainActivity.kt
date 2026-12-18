@@ -265,6 +265,7 @@ import com.music.bitchord.ui.components.InfoAlert
 import com.music.bitchord.ui.components.DownloadManagerPage
 import com.music.bitchord.ui.components.PlaylistPickerSheet
 import com.music.bitchord.ui.components.QueuePlaylistPicker
+import com.music.bitchord.ui.components.LikePlaylistPicker
 import com.music.bitchord.ui.components.ReorderPlaylistPage
 import com.music.bitchord.ui.components.LongPressOrigin
 import com.music.bitchord.ui.components.MenuAnchor
@@ -1193,6 +1194,7 @@ private fun BitChordApp(
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    var likedTarget by remember(activeAccountId, activeProfileId, signedIn) { mutableStateOf<Song?>(null) }
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
@@ -2883,7 +2885,7 @@ private fun BitChordApp(
             windowHeight = windowHeight,
             // A canvas under the ⋯ menu holds still. Asked, not passed — see
             // the parameter.
-            menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
+            menuOpen = { likedTarget != null || (songActions != null && menuFromPlayer && songMenuOrigin == null) },
             onLiveCanvasChanged = { playerLiveCanvas = it },
             isPlaying = player.isPlaying,
             isLoading = playPauseBusy,
@@ -2956,6 +2958,10 @@ private fun BitChordApp(
             signedIn = signedIn,
             likeStatus = likeStatusOf(song),
             onToggleLike = { toggleLikeOf(song) },
+            onChangePlaylists = {
+                if (!reduceDynamicBlur && !playerLiveCanvas) playerBackdrop.capture()
+                likedTarget = song
+            },
             // The service owns both the queue and the Shuffle state. Keeping
             // the toggle on that side prevents the UI from changing the icon
             // before its asynchronous reorder command has actually landed.
@@ -5318,7 +5324,8 @@ private fun BitChordApp(
                     // sheet's own window, as the menu has to be to sit above
                     // the player. Not under "reduce dynamic blur": the panel
                     // is opaque then.
-                    val playerMenuUp = songActions != null && songMenuOrigin == null && menuFromPlayer
+                    val playerMenuUp = likedTarget != null ||
+                        (songActions != null && songMenuOrigin == null && menuFromPlayer)
                     LaunchedEffect(playerMenuUp, reduceDynamicBlur) {
                         if (!playerMenuUp || reduceDynamicBlur) {
                             delay(SNAPSHOT_RELEASE_DELAY_MS)
@@ -5337,6 +5344,17 @@ private fun BitChordApp(
                         CompositionLocalProvider(LocalPlayerDock provides activeDock) {
                             nowPlaying(playerSong)
                         }
+                    }
+                    likedTarget?.let { target ->
+                        LikePlaylistPicker(
+                            song = target,
+                            device = target.usesDeviceLikes(signedIn),
+                            liked = likeStatusOf(target) == LikeStatus.LIKE,
+                            viewModel = viewModel,
+                            backdrop = playerBackdrop.takeUnless { reduceDynamicBlur || playerLiveCanvas },
+                            onFailure = { showQueueNotice(appText.genericFailedMessage) },
+                            onDismiss = { likedTarget = null },
+                        )
                     }
                     IosMenuPopover(
                         item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },

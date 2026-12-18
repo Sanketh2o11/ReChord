@@ -2689,13 +2689,11 @@ class PlaybackService : MediaLibraryService() {
     /** Favorite and Shuffle: the only actions shown on the phone notification. */
     private fun notificationButtons(forCar: Boolean = false): List<CommandButton> {
         val liked = isLiked(player?.currentMediaItem)
-        // The icon constant tells controllers like Android Auto what the button
-        // means; the custom drawable swaps Material's sharp star for the
-        // player's rounded one on the notification itself.
+        // Android Auto reads the heart constant. The notification uses the player's heart drawable.
         val favorite = if (!canLike(player?.currentMediaItem)) null else CommandButton.Builder(
-            if (liked) CommandButton.ICON_STAR_FILLED else CommandButton.ICON_STAR_UNFILLED,
+            if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED,
         )
-            .setCustomIconResId(if (liked) R.drawable.ic_notification_star_filled else R.drawable.ic_notification_star)
+            .setCustomIconResId(if (liked) R.drawable.ic_notification_heart_filled else R.drawable.ic_notification_heart)
             .setSessionCommand(favoriteCommand)
             .setSlots(CommandButton.SLOT_OVERFLOW)
             .setDisplayName(getString(if (liked) R.string.remove_from_liked else R.string.like))
@@ -2708,7 +2706,7 @@ class PlaybackService : MediaLibraryService() {
                 CommandButton.ICON_SHUFFLE_OFF
             },
         )
-            // The player's own crossed strands, as with the star above; Previous
+            // The player's own crossed strands, as with the heart above; Previous
             // and Next follow it through res/drawable-anydpi-v4/media3_icon_*.
             // Android Auto dims only disabled buttons, so in the car "off" is the plain
             // strands and "on" gains a dot, as other car media apps mark a toggle.

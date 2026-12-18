@@ -888,6 +888,7 @@ fun NowPlayingScreen(
     accountName: String?,
     likeStatus: LikeStatus,
     onToggleLike: () -> Unit,
+    onChangePlaylists: (() -> Unit)? = null,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -1305,6 +1306,17 @@ fun NowPlayingScreen(
     // The backdrop the lyrics and queue sit on, kept as it draws, so a shared
     // card carries the player's own background rather than a redrawing of it.
     val backdropLayer = rememberGraphicsLayer()
+    var showLikeReceipt by remember(song.videoId, song.localUri) { mutableStateOf(false) }
+    val tapHeart: () -> Unit = {
+        showLikeReceipt = likeStatus != LikeStatus.LIKE && onChangePlaylists != null
+        onToggleLike()
+    }
+    LaunchedEffect(showLikeReceipt, song.videoId, song.localUri) {
+        if (showLikeReceipt) {
+            delay(4000L)
+            showLikeReceipt = false
+        }
+    }
     val shareScope = rememberCoroutineScope()
     // Whether anything is up over the player: a drawer, a popup, the ⋯ menu.
     // A canvas holds still under them, as it does for the lyrics and the
@@ -1321,6 +1333,14 @@ fun NowPlayingScreen(
                 showLyricsProviders || showListenTogetherMembers || lyricsShare != null || currentLyricsOffsetOpen
         }
     }
+    val sleeveActions: @Composable () -> Unit = {
+        BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value })
+        LikeReceipt(showLikeReceipt && likeStatus == LikeStatus.LIKE, playerHaze, overlayOpen.value) {
+            showLikeReceipt = false
+            onChangePlaylists?.invoke()
+        }
+    }
+
     val lyricsShareEnabled = lyricsShareAvailable
     val lyricPicker = rememberLyricsPicker(
         song = song,
@@ -2584,7 +2604,7 @@ fun NowPlayingScreen(
                                     // Faded with the player rather than flown with
                                     // the sleeve: the cover in the bar has none.
                                     .graphicsLayer { alpha = if (panelOpen) 0f else dockFade() },
-                                bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
+                                bestPart = sleeveActions,
                             )
                         }
                     },
@@ -2601,7 +2621,7 @@ fun NowPlayingScreen(
                                     signedIn = signedIn,
                                     likeStatus = likeStatus,
                                     showRevertCue = showRevertCue,
-                                    onToggleLike = onToggleLike,
+                                    onToggleLike = tapHeart,
                                     onOpenMenu = onOpenMenu,
                                     onOpenAlbum = onOpenAlbum,
                                     onOpenArtist = onOpenArtist,
@@ -4118,7 +4138,7 @@ fun NowPlayingScreen(
                                             }
                                         },
                                     // Under the stats, or in their place with them off.
-                                    bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
+                                    bestPart = sleeveActions,
                                 )
                             }
                         }
@@ -4321,11 +4341,11 @@ fun NowPlayingScreen(
                                 if (signedIn || song.usesDeviceLikes(signedIn)) {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     CircleGlyph(
-                                        icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
+                                        icon = if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
                                         contentDescription = stringResource(
                                             if (liked) Res.string.remove_from_liked else Res.string.like,
                                         ),
-                                        onClick = onToggleLike,
+                                        onClick = tapHeart,
                                         active = liked,
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                                         showDisc = false,

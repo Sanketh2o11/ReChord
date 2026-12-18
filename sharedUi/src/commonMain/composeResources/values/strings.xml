@@ -319,4 +319,6 @@
     <string name="queue_selection_remove">Remove</string>
     <string name="queue_add_all_to_playlist">Add all to playlist</string>
     <string name="home_chip_empty">Nothing here for this one right now.</string>
+    <string name="player_like_added">Added to Liked Music</string>
+    <string name="player_like_change">Change</string>
 </resources>
