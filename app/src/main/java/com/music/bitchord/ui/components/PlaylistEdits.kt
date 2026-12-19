@@ -8,6 +8,6 @@ internal data class PlaylistEdits(
     fun toggleLike(original: Boolean) = copy(like = if (like == null) !original else null)
 
     fun toggle(id: String, original: Boolean) = copy(
-        changes = if (id in changes) changes - id else changes + (id to !original),
+        changes = if (changes[id] == !original) changes - id else changes + (id to !original),
     )
 }

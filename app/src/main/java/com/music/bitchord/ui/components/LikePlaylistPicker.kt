@@ -91,10 +91,10 @@ internal fun LikePlaylistPicker(
     }
     var edits by remember { mutableStateOf(PlaylistEdits()) }
     val matches = remember(song.videoId, device) {
-        mutableStateMapOf<String, List<Song>?>().apply {
+        mutableStateMapOf<String, Pair<Int, List<Song>?>>().apply {
             if (!device) account.forEach { playlist ->
                 val id = playlist.playlistId
-                viewModel.cachedMatches(id, song.videoId)?.let { put(id, it) }
+                viewModel.cachedMatches(id, song.videoId)?.let { put(id, viewModel.playlistRevision(id) to it) }
             }
         }
     }
@@ -106,8 +106,33 @@ internal fun LikePlaylistPicker(
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
 
+    fun current(id: String) = matches[id]?.takeIf { it.first == viewModel.playlistRevision(id) }
+
+    @Composable
+    fun readRow(playlist: UserPlaylist) {
+        val id = playlist.playlistId
+        val revision = viewModel.playlistRevision(id)
+        if (current(id) == null && !closing) {
+            LaunchedEffect(id, song.videoId, revision) {
+                reads.withLock {
+                    if (current(id) == null && revision == viewModel.playlistRevision(id)) {
+                        val entries = viewModel.matchingEntries(playlist, song.videoId)
+                        if (revision == viewModel.playlistRevision(id)) matches[id] = revision to entries
+                    }
+                }
+            }
+        }
+    }
+
+    // Pending edits need current entry IDs even when scrolled off screen.
+    val pending = playlists.filter { it.playlistId in edits.changes }
+    if (!device) pending.forEach { readRow(it) }
+    fun ready() = device || pending.all { current(it.playlistId)?.second != null }
+
     fun save() {
-        val added = playlists.filter { edits.changes[it.playlistId] == true }
+        val added = pending.filter {
+            edits.changes[it.playlistId] == true && (device || current(it.playlistId)?.second.isNullOrEmpty())
+        }
         val removed = playlists.filter { edits.changes[it.playlistId] == false }
         if (device) {
             if (added.isNotEmpty()) OfflinePlaylists.add(added.map { it.playlistId }, listOf(song))
@@ -123,7 +148,7 @@ internal fun LikePlaylistPicker(
                 if (failed > 0) onFailure()
             }
             removed.forEach { playlist ->
-                matches[playlist.playlistId].orEmpty().forEach {
+                current(playlist.playlistId)?.second.orEmpty().forEach {
                     viewModel.removeFromPlaylist(playlist.browseId, it, onFailure)
                 }
             }
@@ -138,7 +163,7 @@ internal fun LikePlaylistPicker(
 
     // Keep the picker mounted through the exit and accept only the first tap.
     fun close(saveChanges: Boolean = false) {
-        if (closing) return
+        if (closing || (saveChanges && !ready())) return
         closing = true
         if (saveChanges) save()
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
@@ -229,22 +254,18 @@ internal fun LikePlaylistPicker(
                         val id = playlist.playlistId
                         // Only inspect visible rows. Serialize account reads and retain the exact
                         // entry IDs so removing a song cannot target a different playlist's row.
-                        val known = id in matches
-                        LaunchedEffect(id, song.videoId, device, known) {
-                            if (!device && !known) reads.withLock {
-                                matches[id] = viewModel.matchingEntries(playlist, song.videoId)
-                            }
-                        }
+                        if (!device && id !in edits.changes) readRow(playlist)
+                        val row = if (device) null else current(id)
                         val entries = if (device) {
                             local.firstOrNull { it.id == id }?.songs?.filter { it.localUri == song.localUri }
-                        } else matches[id]
+                        } else row?.second
                         if (entries == null) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 22.dp).heightIn(min = 60.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(playlist.title, Modifier.weight(1f))
-                                if (known) {
+                                if (row != null) {
                                     TextButton(onClick = { matches.remove(id) }) { Text(stringResource(R.string.retry)) }
                                 } else CircularProgressIndicator(Modifier.size(20.dp))
                             }
@@ -259,6 +280,7 @@ internal fun LikePlaylistPicker(
                 }
                 Button(
                     onClick = { close(saveChanges = true) },
+                    enabled = ready(),
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
                         .fillMaxWidth().heightIn(min = 48.dp),
                     shape = CircleShape,

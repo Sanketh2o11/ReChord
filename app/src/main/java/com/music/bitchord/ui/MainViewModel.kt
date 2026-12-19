@@ -977,6 +977,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var playlistSession = PlaylistSession()
 
+    internal fun playlistRevision(id: String) = playlistSession.revision(id)
+
     internal fun cachedMatches(id: String, videoId: String) = playlistSession.peek(id, videoId)
 
     internal suspend fun matchingEntries(playlist: UserPlaylist, videoId: String): List<Song>? {

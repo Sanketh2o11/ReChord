@@ -7,6 +7,37 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaylistSessionTest {
+    @Test fun reopenedRowDetectsDelayedAddAndRemove() = runBlocking {
+        val cache = PlaylistSession()
+        val entries = listOf("a", "b").map { Song("v", "Song", "Artist", null, setVideoId = it) }
+        cache.matches("p", "v") { emptyList() }
+        for (confirmed in listOf(entries, emptyList())) {
+            val copied = cache.revision("p") to cache.peek("p", "v")
+            cache.invalidate("p")
+            assertNull(copied.takeIf { it.first == cache.revision("p") })
+            assertEquals(confirmed, cache.matches("p", "v") { confirmed })
+        }
+    }
+
+    @Test fun confirmationDiscardsLateResultsOnlyForTheEditedPlaylist() = runBlocking {
+        val cache = PlaylistSession()
+        val entry = Song("v", "Song", "Artist", null, setVideoId = "old")
+        val before = cache.revision("p")
+        val other = cache.revision("q")
+        val unaffected = cache.matches("q", "v") {
+            assertNull(cache.matches("p", "v") {
+                cache.invalidate("p")
+                listOf(entry)
+            })
+            emptyList()
+        }
+        assertEquals(before + 1, cache.revision("p"))
+        assertEquals(other, cache.revision("q"))
+        assertNull(cache.peek("p", "v"))
+        assertEquals(unaffected, cache.matches("q", "v") { error("unrelated reread") })
+        assertEquals(emptyList<Song>(), cache.matches("p", "v") { emptyList() })
+    }
+
     @Test fun reopeningReusesHitsAndMissesUntilEditOrExpiry() = runBlocking {
         var now = 0L
         val cache = PlaylistSession { now }
