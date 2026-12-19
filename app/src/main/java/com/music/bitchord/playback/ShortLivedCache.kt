@@ -28,6 +28,11 @@ internal class ShortLivedCache<K, V>(
     }
 
     @Synchronized
+    fun removeIf(predicate: (K) -> Boolean) {
+        entries.keys.removeAll(predicate)
+    }
+
+    @Synchronized
     fun put(key: K, value: V) {
         entries[key] = Entry(value, now())
     }

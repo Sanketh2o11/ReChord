@@ -975,21 +975,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _playlistsLoading = MutableStateFlow(false)
     val playlistsLoading: StateFlow<Boolean> = _playlistsLoading.asStateFlow()
 
-    /** Null means the playlist could not be checked. An empty list means the song is absent. */
-    suspend fun matchingEntries(playlist: UserPlaylist, videoId: String): List<Song>? {
+    private var playlistSession = PlaylistSession()
+
+    internal fun cachedMatches(id: String, videoId: String) = playlistSession.peek(id, videoId)
+
+    internal suspend fun matchingEntries(playlist: UserPlaylist, videoId: String): List<Song>? {
         if (!_signedIn.value) return null
-        return YtMusicRepository.playlistEntries(playlist.browseId).getOrNull()
-            ?.filter { it.videoId == videoId }
+        val session = playlistSession
+        return session.matches(playlist.playlistId, videoId) {
+            YtMusicRepository.playlistEntries(playlist.browseId).getOrNull()
+        }.takeIf { session === playlistSession }
     }
 
-    /** Re-fetched rather than cached for the session: playlists are edited here. */
-    fun loadPlaylists() {
+    fun loadPlaylists(force: Boolean = true) {
         if (!_signedIn.value || _playlistsLoading.value) return
+        val session = playlistSession
+        if (!force && session.catalogFresh()) return
         val identity = listenerKey()
         _playlistsLoading.value = true
         viewModelScope.launch {
-            YtMusicRepository.userPlaylists().onSuccess { if (identity == listenerKey()) _playlists.value = it }
-            if (identity == listenerKey()) _playlistsLoading.value = false
+            val result = YtMusicRepository.userPlaylists()
+            if (session !== playlistSession || identity != listenerKey()) return@launch
+            result.onSuccess {
+                _playlists.value = it
+                session.catalogLoaded()
+            }
+            _playlistsLoading.value = false
         }
     }
 
@@ -1329,6 +1340,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 listOf(setVideoId to song.videoId),
             ).fold(
                 onSuccess = {
+                    playlistSession.invalidate(playlistId)
                     libraryStale = true
                     _detailStack.value = _detailStack.value.map { page ->
                         val songs = (page.songs as? UiState.Success)?.data
@@ -1414,6 +1426,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * flight is newer than this and will land with the addition already in it.
      */
     private fun appendToOpenPlaylist(browseId: String, song: Song, setVideoId: String?) {
+        playlistSession.invalidate(browseId.removePrefix("VL"))
         val added = song.copy(setVideoId = setVideoId)
         _detailStack.value = _detailStack.value.map { page ->
             if (page.browseId != browseId) return@map page
@@ -1508,6 +1521,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             YtMusicRepository.deletePlaylist(playlist.playlistId).fold(
                 onSuccess = {
+                    playlistSession.invalidate(playlist.playlistId)
                     _playlists.value = _playlists.value
                         .filterNot { it.playlistId == playlist.playlistId }
                     // The card in the library tab, which is the surface the
@@ -4018,6 +4032,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         likedSyncJob?.cancel()
         LikeState.clear()
         _playlistsLoading.value = false
+        playlistSession = PlaylistSession()
         _playlists.value = emptyList()
         _playlistOwned.value = emptyMap()
         ownershipInFlight.clear()
@@ -4083,6 +4098,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // them would show the next signed-in user someone else's hearts.
         likedSyncJob?.cancel()
         LikeState.clear()
+        _playlistsLoading.value = false
+        playlistSession = PlaylistSession()
         _playlists.value = emptyList()
         _playlistOwned.value = emptyMap()
         ownershipInFlight.clear()

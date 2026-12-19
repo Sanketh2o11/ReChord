@@ -83,14 +83,21 @@ internal fun LikePlaylistPicker(
     }
     val account by viewModel.playlists.collectAsStateWithLifecycle()
     val loading by viewModel.playlistsLoading.collectAsStateWithLifecycle()
-    LaunchedEffect(device) { if (!device) viewModel.loadPlaylists() }
+    LaunchedEffect(device) { if (!device) viewModel.loadPlaylists(force = false) }
     val playlists = remember(device, local, account) {
         if (device) local.filterNot { it.isLiked }.map {
             UserPlaylist(it.id, it.title, "", it.songs.firstOrNull()?.thumbnailUrl)
         } else account
     }
     var edits by remember { mutableStateOf(PlaylistEdits()) }
-    val matches = remember { mutableStateMapOf<String, List<Song>?>() }
+    val matches = remember(song.videoId, device) {
+        mutableStateMapOf<String, List<Song>?>().apply {
+            if (!device) account.forEach { playlist ->
+                val id = playlist.playlistId
+                viewModel.cachedMatches(id, song.videoId)?.let { put(id, it) }
+            }
+        }
+    }
     val reads = remember { Mutex() }
     var creating by remember { mutableStateOf(false) }
     var drafts by remember { mutableStateOf(emptyList<Pair<String, PlaylistPrivacy>>()) }
@@ -223,7 +230,7 @@ internal fun LikePlaylistPicker(
                         // Only inspect visible rows. Serialize account reads and retain the exact
                         // entry IDs so removing a song cannot target a different playlist's row.
                         val known = id in matches
-                        LaunchedEffect(id, known) {
+                        LaunchedEffect(id, song.videoId, device, known) {
                             if (!device && !known) reads.withLock {
                                 matches[id] = viewModel.matchingEntries(playlist, song.videoId)
                             }
