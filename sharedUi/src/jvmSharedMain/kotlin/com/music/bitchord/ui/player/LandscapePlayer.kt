@@ -149,6 +149,7 @@ internal fun LandscapePlayerLayout(
     mainPane: @Composable (compact: Boolean) -> Unit,
     lyricsPane: @Composable () -> Unit,
     queuePane: @Composable () -> Unit,
+    queueModeNotice: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -249,7 +250,11 @@ internal fun LandscapePlayerLayout(
             // The sheet closes from a downward drag anywhere nothing else
             // claims, as it does in portrait; this is only the promise.
             val hideHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
-            if (!hideHandle) Box(
+            if (queueModeNotice != null) {
+                Box(Modifier.fillMaxWidth().height(LANDSCAPE_HANDLE_STRIP), contentAlignment = Alignment.Center) {
+                    queueModeNotice()
+                }
+            } else if (!hideHandle) Box(
                 Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = 8.dp)

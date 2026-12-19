@@ -11,6 +11,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,17 +29,66 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.Player
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.player.playerBarSurface
 import dev.chrisbanes.haze.HazeState
+import org.jetbrains.compose.resources.stringResource
 
 /** A unique queue result, so repeating the same action restarts its lifetime. */
 data class QueueActionNotice(
     val id: Int,
     val message: String,
 )
+
+/** Only an explicit tap can request a notice. Wait for the state drawn by the pill. */
+internal class QueueModeTap(
+    val shuffle: Boolean? = null,
+    val repeat: Int? = null,
+    val autoplay: Boolean? = null,
+    val mix: Boolean? = null,
+) {
+    @Composable
+    fun confirmed(shuffled: Boolean, repeatMode: Int, autoplayOn: Boolean, mixOn: Boolean): String? {
+        val label = when {
+            shuffle == shuffled -> if (shuffled) Res.string.shuffle_on else Res.string.shuffle_off
+            repeat == repeatMode -> when (repeatMode) {
+                Player.REPEAT_MODE_ONE -> Res.string.repeat_one
+                Player.REPEAT_MODE_ALL -> Res.string.repeat_all
+                else -> Res.string.repeat_off
+            }
+            autoplay == autoplayOn -> if (autoplayOn) Res.string.autoplay_on else Res.string.autoplay_off
+            mix == mixOn -> if (mixOn) Res.string.queue_automix_on else Res.string.queue_automix_off
+            else -> return null
+        }
+        return stringResource(label)
+    }
+}
+
+@Composable
+internal fun QueueModeLabel(message: String) {
+    BasicText(
+        text = message,
+        style = MaterialTheme.typography.labelLarge.copy(
+            color = Color.White, textAlign = TextAlign.Center, lineHeight = 1.15.em,
+        ),
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 1.sp),
+        modifier = Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
 
 /** Brief queue confirmation shown immediately above the mini player. */
 @Composable

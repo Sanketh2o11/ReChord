@@ -308,6 +308,8 @@ import com.music.bitchord.ui.components.ResonanceLoginDialog
 import com.music.bitchord.ui.components.MiniPlayer
 import com.music.bitchord.ui.components.QueueActionNotice
 import com.music.bitchord.ui.components.QueueActionNoticeHost
+import com.music.bitchord.ui.components.QueueModeTap
+import com.music.bitchord.ui.components.QueueModeLabel
 import com.music.bitchord.ui.components.TopBarAccountButton
 import com.music.bitchord.ui.screens.SegmentedControl
 import com.music.bitchord.ui.components.SearchField
@@ -2877,6 +2879,18 @@ private fun BitChordApp(
                         it.memberId == playback.startedBy
                     }?.displayName?.takeIf(String::isNotBlank)
             }
+        val autoMix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+        var modeTap by remember(controller, controlsLocked, partyState.inParty) {
+            mutableStateOf<QueueModeTap?>(null)
+        }
+        val tap = modeTap
+        val modeNotice = tap?.confirmed(shuffleEnabled, player.repeatMode, autoplayEnabled, autoMix)
+        LaunchedEffect(tap, modeNotice != null) {
+            if (tap == null) return@LaunchedEffect
+            // Expire unacknowledged commands quickly. A new tap replaces the previous notice.
+            delay(if (modeNotice == null) 1_200L else 1_500L)
+            if (modeTap === tap) modeTap = null
+        }
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
@@ -2965,13 +2979,23 @@ private fun BitChordApp(
             // The service owns both the queue and the Shuffle state. Keeping
             // the toggle on that side prevents the UI from changing the icon
             // before its asynchronous reorder command has actually landed.
-            onToggleShuffle = { if (!refusedByHost()) controller?.toggleShuffle() },
+            onToggleShuffle = {
+                modeTap = null
+                if (!refusedByHost()) controller?.let {
+                    modeTap = QueueModeTap(shuffle = !shuffleEnabled)
+                    it.toggleShuffle()
+                }
+            },
             onCycleRepeat = {
+                modeTap = null
                 controller?.let {
                     val next = when (it.repeatMode) {
                         Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                         Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                         else -> Player.REPEAT_MODE_OFF
+                    }
+                    if (next != player.repeatMode) {
+                        modeTap = QueueModeTap(repeat = next)
                     }
                     // Persist the new repeat mode so it survives app restarts.
                     AppSettings.setRepeatMode(next)
@@ -2986,17 +3010,25 @@ private fun BitChordApp(
             onToggleAutoplay = {
                 // PlaybackService owns the setting and queue extension so
                 // this path and the notification use exactly one loader.
-                if (!refusedByHost()) controller?.toggleAutoplay()
+                modeTap = null
+                if (!refusedByHost()) controller?.let {
+                    modeTap = QueueModeTap(autoplay = !autoplayEnabled)
+                    it.toggleAutoplay()
+                }
             },
             queueAutoMixControl = { pillModifier ->
-                val autoMix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
                 val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
                 QueueAutoMixPill(
                     checked = autoMix,
                     enabled = !bitPerfectReady,
                     onToggle = {
+                        modeTap = null
                         if (!BitPerfectOutput.ready.value) {
-                            AppSettings.setSmartFadeEnabled(!AppSettings.smartFadeEnabled.value)
+                            val next = !AppSettings.smartFadeEnabled.value
+                            if (next != autoMix) {
+                                modeTap = QueueModeTap(mix = next)
+                            }
+                            AppSettings.setSmartFadeEnabled(next)
                         }
                     },
                     modifier = pillModifier,
@@ -3038,6 +3070,12 @@ private fun BitChordApp(
             onQueueAddAllToPlaylist = { songs ->
                 scope.launch { performQueueBulkAction(songs, QueueBulkAction.PLAYLIST) }
             },
+            queueModeNotice = if (tap == null || modeNotice == null) null else ({
+                DisposableEffect(tap) {
+                    onDispose { if (modeTap === tap) modeTap = null }
+                }
+                QueueModeLabel(modeNotice)
+            }),
             queueUndoNotice = { queueHaze ->
                 QueueActionNoticeHost(
                     notice = queueUndoNotice,

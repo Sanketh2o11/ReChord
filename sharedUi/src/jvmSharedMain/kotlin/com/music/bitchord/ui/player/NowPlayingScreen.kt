@@ -933,6 +933,7 @@ fun NowPlayingScreen(
     onClearQueue: () -> Unit,
     onQueueSongMenu: (Int, Song) -> Unit = { _, _ -> },
     onQueueSwipeToQueue: suspend (Int, Song) -> Boolean = { _, _ -> false },
+    queueModeNotice: (@Composable () -> Unit)? = null,
     queueUndoNotice: @Composable (HazeState) -> Unit = {},
     onQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { _, _ -> false },
     onQueueRemoveEntries: suspend (List<QueueEntryIdentity>) -> Unit = {},
@@ -2464,6 +2465,7 @@ fun NowPlayingScreen(
 
             Box(modifier = Modifier.fillMaxSize().then(dockHost)) {
                 LandscapePlayerLayout(
+                    queueModeNotice = if (queueOpen) queueModeNotice else null,
                     pane = when {
                         lyricsOpen -> PlayerPane.Lyrics
                         queueOpen -> PlayerPane.Queue
@@ -3246,7 +3248,10 @@ fun NowPlayingScreen(
                         // album-cover player, it glides into the now-empty strip's
                         // vertical centre alongside the caption's fade. Hidden by
                         // its setting, the strip stays and still closes the sheet.
-                        if (!hidePlayerHandle) Box(
+                        // Neither half of this 32 dp strip fits a full line beside the handle.
+                        // Swap only the visual, leaving the drag area and queue position intact.
+                        val notice = if (queueOpen) queueModeNotice else null
+                        if (notice != null) notice() else if (!hidePlayerHandle) Box(
                             Modifier
                                 .align(Alignment.TopCenter)
                                 .offset {
@@ -3271,7 +3276,7 @@ fun NowPlayingScreen(
                         // composition until its final frame gives the caption a real
                         // fade on both entry and exit, but removes its click target
                         // entirely once lyrics or the queue owns the player.
-                        if (!hideSongStatus) {
+                        if (!hideSongStatus && notice == null) {
                             WhileShown({ !collapseAlmostDone }) {
                                 PlaybackOriginCaption(
                                     text = playbackOriginText(song, playedBy),
