@@ -618,7 +618,13 @@ object InnertubeParser {
      * playlist-shaped in scope (an album, say), so callers fall back to the
      * generic walk.
      */
-    fun parsePlaylistShelf(root: JsonElement): PlaylistShelfPage? {
+    fun parsePlaylistShelf(root: JsonElement): PlaylistShelfPage? = parsePlaylistShelf(root, null)
+
+    internal fun parsePlaylistForEdit(root: JsonElement, continuation: Boolean): PlaylistShelfPage =
+        parsePlaylistShelf(root, continuation) ?: error("unrecognized playlist edit page")
+
+    // null keeps the tolerant browsing path, false/true identify first/subsequent edit pages.
+    private fun parsePlaylistShelf(root: JsonElement, editContinuation: Boolean?): PlaylistShelfPage? {
         // A later page of the playlist's own rows can also come appended by an
         // action, with no `continuationContents` at all: the shape a long
         // playlist's second page now has. Read as nothing, a reorder saw only
@@ -636,6 +642,26 @@ object InnertubeParser {
         if (playlistScope == null && suggestionShelves.isEmpty()) return null
 
         val pageCredit = pageCredit(root)
+        if (editContinuation != null) {
+            if (editContinuation != (scope === appended || root.o("continuationContents") != null)) return null
+            // Only a continuation can legitimately end with just the Suggestions shelf.
+            if (playlistScope == null) {
+                if (!editContinuation || scope.o("sectionListContinuation") == null) return null
+                return PlaylistShelfPage(emptyList(), emptyList(), null)
+            }
+            val rows = playlistScope.a(if (playlistScope === appended) "continuationItems" else "contents")
+                ?: return null
+            val token = continuationToken(playlistScope)
+            if (token != null && token.isBlank()) return null
+            if (token == null && playlistScope.a("continuations")?.isNotEmpty() == true) return null
+            val entries = rows.mapNotNull { row ->
+                if (row.o("continuationItemRenderer") != null && token != null) return@mapNotNull null
+                val renderer = row.o("musicResponsiveListItemRenderer") ?: return null
+                parseResponsiveListItem(renderer, pageCredit) ?: return null
+            }
+            // The repository deduplicates by setVideoId across all pages.
+            return PlaylistShelfPage(entries, emptyList(), token)
+        }
         val songs = playlistScope?.let { playlist ->
             collectRenderers(playlist, "musicResponsiveListItemRenderer")
                 .mapNotNull { parseResponsiveListItem(it, pageCredit) }

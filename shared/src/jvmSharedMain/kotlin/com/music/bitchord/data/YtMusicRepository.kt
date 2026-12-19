@@ -35,6 +35,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -1124,22 +1125,29 @@ object YtMusicRepository {
      * name, rather than offering to reorder something it can't.
      */
     suspend fun playlistEntries(browseId: String): Result<List<Song>> = call("entries:$browseId") {
+        readPlaylistEntries(Innertube.browse(browseId)) { Innertube.browseContinuation(it) }
+    }
+
+    internal suspend fun readPlaylistEntries(
+        first: JsonElement,
+        next: suspend (String) -> JsonElement,
+    ): List<Song> {
         val out = LinkedHashMap<String, Song>()
-        var response = Innertube.browse(browseId)
+        var response = first
         var page = 1
         while (true) {
-            val shelf = InnertubeParser.parsePlaylistShelf(response) ?: break
+            val shelf = InnertubeParser.parsePlaylistForEdit(response, page > 1)
             shelf.songs.forEach { song ->
-                val setVideoId = song.setVideoId ?: error("playlist entry without an id")
+                val setVideoId = song.setVideoId?.takeIf { it.isNotBlank() } ?: error("playlist entry without an id")
                 out.putIfAbsent(setVideoId, song)
             }
             val token = shelf.continuation ?: break
             // Same cap as [songsPaged] — a playlist past it can't be listed
             // whole, and a partial list can't be reordered safely.
             if (page++ >= MAX_PAGES) error("playlist too long to reorder")
-            response = Innertube.browseContinuation(token)
+            response = next(token)
         }
-        out.values.toList()
+        return out.values.toList()
     }
 
     /**
