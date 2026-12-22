@@ -157,6 +157,7 @@ private fun ChromeStack(scrolled: Boolean, withMiniPlayer: Boolean) {
             if (withMiniPlayer) {
                 MiniPlayer(
                     song = PreviewSong,
+                    liked = false,
                     isPlaying = true,
                     isLoading = false,
                     hazeState = hazeState,
@@ -232,6 +233,7 @@ private fun MiniPlayerPreview() {
                 modifier = Modifier.fillMaxWidth(),
             )
             MiniPlayer(
+                liked = true,
                 song = PreviewSong.copy(title = "A considerably longer track title that has to truncate"),
                 isPlaying = false,
                 isLoading = false,

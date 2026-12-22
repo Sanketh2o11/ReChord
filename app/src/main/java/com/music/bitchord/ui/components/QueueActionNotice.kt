@@ -36,7 +36,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.player.playerMenuSurface
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.player.playerBarSurface
 import dev.chrisbanes.haze.HazeState
@@ -46,7 +48,20 @@ import org.jetbrains.compose.resources.stringResource
 data class QueueActionNotice(
     val id: Int,
     val message: String,
+    val likedSong: Song? = null,
 )
+
+// The optimistic like can reach composition a frame after the tap.
+internal enum class MiniReceipt {
+    Pending, Visible;
+
+    fun update(target: Song, current: Song?, liked: Boolean): MiniReceipt? = when {
+        current == null || current.videoId != target.videoId || current.localUri != target.localUri -> null
+        liked -> Visible
+        this == Pending -> Pending
+        else -> null
+    }
+}
 
 /** Only an explicit tap can request a notice. Wait for the state drawn by the pill. */
 internal class QueueModeTap(
@@ -104,7 +119,8 @@ fun QueueActionNoticeHost(
     AnimatedContent(
         targetState = notice,
         transitionSpec = {
-            if (reduceAnimation) {
+            if (reduceAnimation || (initialState != null && targetState != null &&
+                    (initialState?.likedSong != null || targetState?.likedSong != null))) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
                 (fadeIn() + slideInVertically { height -> height / 2 }) togetherWith
@@ -116,17 +132,20 @@ fun QueueActionNoticeHost(
         modifier = modifier.fillMaxWidth(),
     ) { current ->
         if (current != null) {
+            val receipt = current.likedSong != null
+            val shape = RoundedCornerShape(50)
             Surface(
-                color = if (hazeState != null) Color.Transparent else Color(0xFF282828),
+                color = if (receipt || hazeState != null) Color.Transparent else Color(0xFF282828),
                 contentColor = Color.White,
-                shape = RoundedCornerShape(if (hazeState != null) 16.dp else 5.dp),
+                shape = if (receipt) shape else RoundedCornerShape(if (hazeState != null) 16.dp else 5.dp),
                 shadowElevation = if (hazeState != null) 0.dp else 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 8.dp)
                     .then(
-                        if (hazeState != null) Modifier.playerBarSurface(RoundedCornerShape(16.dp), hazeState)
+                        if (receipt) Modifier.playerMenuSurface(shape, hazeState, slabAlpha = 0.78f)
+                        else if (hazeState != null) Modifier.playerBarSurface(RoundedCornerShape(16.dp), hazeState)
                         else Modifier,
                     )
                     .semantics { liveRegion = LiveRegionMode.Polite },
@@ -137,11 +156,11 @@ fun QueueActionNoticeHost(
                 ) {
                     Text(
                         text = current.message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = if (hazeState != null) 0.75f else 1f),
+                        style = if (receipt) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                        color = Color.White.copy(alpha = if (!receipt && hazeState != null) 0.75f else 1f),
                         modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                     )
-                    if (actionLabel != null && onAction != null) {
+                    if (current.id == notice?.id && actionLabel != null && onAction != null) {
                         TextButton(onClick = onAction) {
                             Text(actionLabel, color = Color.White)
                         }

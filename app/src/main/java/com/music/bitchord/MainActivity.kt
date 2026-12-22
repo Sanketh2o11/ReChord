@@ -306,7 +306,11 @@ import com.music.bitchord.ui.components.ChoiceAlert
 import com.music.bitchord.ui.components.ListenBrainzTokenAlert
 import com.music.bitchord.ui.components.ResonanceLoginDialog
 import com.music.bitchord.ui.components.MiniPlayer
+import com.music.bitchord.ui.components.MiniReceipt
 import com.music.bitchord.ui.components.QueueActionNotice
+import com.music.bitchord.ui.components.backdrop.Backdrop
+import com.music.bitchord.sharedui.resources.player_like_added
+import com.music.bitchord.sharedui.resources.player_like_change
 import com.music.bitchord.ui.components.QueueActionNoticeHost
 import com.music.bitchord.ui.components.QueueModeTap
 import com.music.bitchord.ui.components.QueueModeLabel
@@ -1375,7 +1379,7 @@ private fun BitChordApp(
     // and handed to every surface, so the player, the mini player and the glass
     // bar can never disagree about whether this device may drive the music.
     val controlsLocked = partyState.controlsLocked
-    var queueNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
+    var queueNotice by remember(activeAccountId, activeProfileId, signedIn) { mutableStateOf<QueueActionNotice?>(null) }
     var queueNoticeId by remember { mutableIntStateOf(0) }
     var queueUndoNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
     LaunchedEffect(queueUndo) {
@@ -1388,10 +1392,49 @@ private fun BitChordApp(
         queueNoticeId += 1
         queueNotice = QueueActionNotice(queueNoticeId, message)
     }
-    LaunchedEffect(queueNotice?.id) {
-        val shown = queueNotice ?: return@LaunchedEffect
-        delay(3_000)
-        if (queueNotice?.id == shown.id) queueNotice = null
+    val miniSong = player.song?.takeIf { signedIn || it.usesDeviceLikes(signedIn) }
+    val miniLiked = miniSong?.let { likeStatusOf(it) == LikeStatus.LIKE }
+    val addedLabel = org.jetbrains.compose.resources.stringResource(SharedRes.string.player_like_added)
+    val toggleMiniLike: () -> Unit = {
+        if (miniSong != null) {
+            if (miniLiked == false) {
+                queueNotice = QueueActionNotice(++queueNoticeId, addedLabel, miniSong)
+            } else if (queueNotice?.likedSong != null) {
+                queueNotice = null
+            }
+            toggleLikeOf(miniSong)
+        }
+    }
+    val notice = queueNotice
+    val targetSong = notice?.likedSong
+    var receipt by remember(notice?.id) { mutableStateOf(MiniReceipt.Pending) }
+    val nextReceipt = targetSong?.let {
+        receipt.update(it, miniSong.takeUnless { showNowPlaying }, miniLiked == true)
+    }
+    LaunchedEffect(notice?.id, nextReceipt) {
+        if (notice == null) return@LaunchedEffect
+        if (targetSong == null) {
+            delay(3_000L)
+        } else if (nextReceipt != null) {
+            receipt = nextReceipt
+            delay(4_000L)
+        }
+        if (queueNotice?.id == notice.id) queueNotice = null
+    }
+    val miniNotice: @Composable () -> Unit = {
+        QueueActionNoticeHost(
+            notice = notice?.takeIf { targetSong == null || nextReceipt == MiniReceipt.Visible },
+            hazeState = if (targetSong != null) hazeState else null,
+            actionLabel = if (targetSong != null) {
+                org.jetbrains.compose.resources.stringResource(SharedRes.string.player_like_change)
+            } else null,
+            onAction = {
+                if (targetSong != null && queueNotice?.id == notice?.id) {
+                    queueNotice = null
+                    likedTarget = targetSong
+                }
+            },
+        )
     }
     // Why a control did nothing, on the same strip above the mini player that
     // already answers "added to queue". Reached from every surface that had a
@@ -4701,7 +4744,7 @@ private fun BitChordApp(
                             .fillMaxWidth()
                             .onSizeChanged { floatingBarsHeight.intValue = it.height },
                     ) {
-                        QueueActionNoticeHost(queueNotice)
+                        miniNotice()
                         // Liquid glass replaces the two stacked bars with the single
                         // component they are stacked to imitate: the now playing
                         // controls dock into the tab bar rather than riding above it,
@@ -4731,6 +4774,8 @@ private fun BitChordApp(
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                             modifier = Modifier.fillMaxWidth(),
                             onActiveTabTap = onActiveTabTap,
+                            liked = miniLiked,
+                            onToggleLike = toggleMiniLike,
                             autoMixArtwork = miniArtwork,
                         )
                     } else Column(
@@ -4747,7 +4792,7 @@ private fun BitChordApp(
                             .onSizeChanged { floatingBarsHeight.intValue = it.height },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        QueueActionNoticeHost(queueNotice)
+                        miniNotice()
                         player.song?.let { song ->
                             MiniPlayer(
                                 song = song,
@@ -4770,6 +4815,8 @@ private fun BitChordApp(
                                 dock = activeDock,
                                 pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                                 modifier = Modifier.fillMaxWidth(),
+                                liked = miniLiked,
+                                onToggleLike = toggleMiniLike,
                                 autoMixArtwork = miniArtwork,
                             )
                             Spacer(Modifier.height(8.dp))
@@ -4789,13 +4836,29 @@ private fun BitChordApp(
 
         val playerRaised = showNowPlaying && playerSong != null
 
+        val playlistPicker: @Composable (Backdrop?) -> Unit = { backdrop ->
+            likedTarget?.let { target ->
+                LikePlaylistPicker(
+                    song = target,
+                    device = target.usesDeviceLikes(signedIn),
+                    liked = likeStatusOf(target) == LikeStatus.LIKE,
+                    viewModel = viewModel,
+                    backdrop = backdrop.takeUnless { reduceDynamicBlur },
+                    onFailure = { showQueueNotice(appText.genericFailedMessage) },
+                    onDismiss = { likedTarget = null },
+                )
+            }
+        }
+        if (!playerRaised) playlistPicker(pageBackdrop)
+
         // ---- The page's still, for a menu hung over it ----
         // Taken as a ⋮ or ⋯ menu opens over a page, let go once it has played
         // its way out — see [pageBackdrop]. Read in a scope of its own, as
         // the menus are below, so a menu opening recomposes only this.
         Isolated {
             val pageMenuUp =
-                (songActions != null && songMenuOrigin == null && !(menuFromPlayer && playerRaised)) ||
+                (likedTarget != null && !playerRaised) ||
+                    (songActions != null && songMenuOrigin == null && !(menuFromPlayer && playerRaised)) ||
                     (browseActions != null && browseMenuOrigin == null && !browseRenameInSheet)
             LaunchedEffect(pageMenuUp, reduceDynamicBlur) {
                 if (pageMenuUp && !reduceDynamicBlur && isGlassSupported()) {
@@ -5383,17 +5446,7 @@ private fun BitChordApp(
                             nowPlaying(playerSong)
                         }
                     }
-                    likedTarget?.let { target ->
-                        LikePlaylistPicker(
-                            song = target,
-                            device = target.usesDeviceLikes(signedIn),
-                            liked = likeStatusOf(target) == LikeStatus.LIKE,
-                            viewModel = viewModel,
-                            backdrop = playerBackdrop.takeUnless { reduceDynamicBlur || playerLiveCanvas },
-                            onFailure = { showQueueNotice(appText.genericFailedMessage) },
-                            onDismiss = { likedTarget = null },
-                        )
-                    }
+                    playlistPicker(playerBackdrop.takeUnless { playerLiveCanvas })
                     IosMenuPopover(
                         item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },
                         anchor = songMenuAnchor,

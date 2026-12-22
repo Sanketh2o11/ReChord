@@ -24,7 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -359,6 +361,8 @@ fun MiniPlayer(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onExpand: () -> Unit,
+    liked: Boolean? = null,
+    onToggleLike: () -> Unit = {},
     /** @see com.music.bitchord.data.listentogether.ListenTogether.State.controlsLocked */
     controlsLocked: Boolean = false,
     onBlockedControl: () -> Unit = {},
@@ -474,6 +478,10 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (liked != null) {
+                MiniHeart(liked, MaterialTheme.colorScheme.onBackground, onToggleLike)
+                Spacer(Modifier.width(TRANSPORT_GAP))
+            }
             if (isLoading) {
                 Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
@@ -557,3 +565,22 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
 }
 
 private val NEXT_GLYPH_SIZE = 25.dp
+
+@Composable
+internal fun MiniHeart(liked: Boolean, tint: Color, onToggleLike: () -> Unit) {
+    val haptics = rememberHaptics()
+    IconButton(
+        onClick = {
+            haptics.play(if (liked) Haptic.ToggleOff else Haptic.ToggleOn)
+            onToggleLike()
+        },
+        modifier = Modifier.size(GLYPH_SLOT),
+    ) {
+        Icon(
+            if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
+            contentDescription = stringResource(if (liked) R.string.remove_from_liked else R.string.like),
+            tint = tint,
+            modifier = Modifier.size(25.dp),
+        )
+    }
+}

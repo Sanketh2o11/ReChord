@@ -103,6 +103,8 @@ fun GlassNavBar(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onExpand: () -> Unit,
+    liked: Boolean? = null,
+    onToggleLike: () -> Unit = {},
     /** @see com.music.bitchord.data.listentogether.ListenTogether.State.controlsLocked */
     controlsLocked: Boolean = false,
     onBlockedControl: () -> Unit = {},
@@ -179,6 +181,8 @@ fun GlassNavBar(
                 GlassNowPlaying(
                     song = current,
                     isInline = false,
+                    liked = liked,
+                    onToggleLike = onToggleLike,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
                     animationsActive = animationsActive,
@@ -309,6 +313,8 @@ private fun GlassNowPlaying(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onExpand: () -> Unit,
+    liked: Boolean? = null,
+    onToggleLike: () -> Unit = {},
     controlsLocked: Boolean,
     onBlockedControl: () -> Unit,
     dock: PlayerDock?,
@@ -444,6 +450,10 @@ private fun GlassNowPlaying(
                     style = artistStyle,
                     color = secondary,
                 )
+            }
+            if (liked != null) {
+                MiniHeart(liked, contentColor, onToggleLike)
+                Spacer(Modifier.width(4.dp))
             }
             if (isLoading) {
                 Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
