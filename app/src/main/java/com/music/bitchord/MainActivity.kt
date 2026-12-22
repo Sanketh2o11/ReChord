@@ -1379,7 +1379,7 @@ private fun BitChordApp(
     // and handed to every surface, so the player, the mini player and the glass
     // bar can never disagree about whether this device may drive the music.
     val controlsLocked = partyState.controlsLocked
-    var queueNotice by remember(activeAccountId, activeProfileId, signedIn) { mutableStateOf<QueueActionNotice?>(null) }
+    var queueNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
     var queueNoticeId by remember { mutableIntStateOf(0) }
     var queueUndoNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
     LaunchedEffect(queueUndo) {
@@ -4849,7 +4849,7 @@ private fun BitChordApp(
                 )
             }
         }
-        if (!playerRaised) playlistPicker(pageBackdrop)
+        if (!playerRaised) playlistPicker(pageBackdrop.takeIf { isGlassSupported() })
 
         // ---- The page's still, for a menu hung over it ----
         // Taken as a ⋮ or ⋯ menu opens over a page, let go once it has played

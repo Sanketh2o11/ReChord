@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -132,20 +133,23 @@ fun QueueActionNoticeHost(
         modifier = modifier.fillMaxWidth(),
     ) { current ->
         if (current != null) {
+            // Keep the outgoing notice's appearance while the host moves to the next item.
+            val entryHaze = remember(current.id) { hazeState }
+            val entryLabel = remember(current.id) { actionLabel }
             val receipt = current.likedSong != null
             val shape = RoundedCornerShape(50)
             Surface(
-                color = if (receipt || hazeState != null) Color.Transparent else Color(0xFF282828),
+                color = if (receipt || entryHaze != null) Color.Transparent else Color(0xFF282828),
                 contentColor = Color.White,
-                shape = if (receipt) shape else RoundedCornerShape(if (hazeState != null) 16.dp else 5.dp),
-                shadowElevation = if (hazeState != null) 0.dp else 4.dp,
+                shape = if (receipt) shape else RoundedCornerShape(if (entryHaze != null) 16.dp else 5.dp),
+                shadowElevation = if (entryHaze != null) 0.dp else 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 8.dp)
                     .then(
-                        if (receipt) Modifier.playerMenuSurface(shape, hazeState, slabAlpha = 0.78f)
-                        else if (hazeState != null) Modifier.playerBarSurface(RoundedCornerShape(16.dp), hazeState)
+                        if (receipt) Modifier.playerMenuSurface(shape, entryHaze, slabAlpha = 0.78f)
+                        else if (entryHaze != null) Modifier.playerBarSurface(RoundedCornerShape(16.dp), entryHaze)
                         else Modifier,
                     )
                     .semantics { liveRegion = LiveRegionMode.Polite },
@@ -157,12 +161,12 @@ fun QueueActionNoticeHost(
                     Text(
                         text = current.message,
                         style = if (receipt) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = if (!receipt && hazeState != null) 0.75f else 1f),
+                        color = Color.White.copy(alpha = if (!receipt && entryHaze != null) 0.75f else 1f),
                         modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                     )
-                    if (current.id == notice?.id && actionLabel != null && onAction != null) {
-                        TextButton(onClick = onAction) {
-                            Text(actionLabel, color = Color.White)
+                    if (entryLabel != null && onAction != null) {
+                        TextButton(onClick = onAction, enabled = current.id == notice?.id) {
+                            Text(entryLabel, color = Color.White)
                         }
                     }
                 }
