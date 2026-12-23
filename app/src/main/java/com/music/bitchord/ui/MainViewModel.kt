@@ -1069,7 +1069,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Not optimistic, unlike a rating: the picker closes on the tap and there is
      * nothing left of it to update, and a playlist that shows a track it turned
      * out not to have taken is worse than one that shows it a moment late. The
-     * playlist's own page is the exception — see [addOne].
+     * playlist's own page is the exception — see [appendToOpenPlaylist].
      *
      * YouTube itself has no objection to a duplicate row, so whether the track
      * is already there is checked here, against the playlist's open page or a
@@ -1086,14 +1086,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         onResult: (added: Int, alreadyThere: Int, failed: Int) -> Unit = { _, _, _ -> },
     ) {
         if (!requireSignIn() || playlists.isEmpty()) return
-        viewModelScope.launch {
-            val outcomes = playlists.map { addOne(it, song) }
-            onResult(
-                outcomes.count { it == AddOutcome.ADDED },
-                outcomes.count { it == AddOutcome.ALREADY_THERE },
-                outcomes.count { it == AddOutcome.FAILED },
-            )
-        }
+        addToDestinations(playlists, listOf(song), onResult)
     }
 
     /** Adds every distinct song in [songs] to each selected playlist, serially. */
@@ -1105,54 +1098,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (songs.isEmpty()) return onResult(0, 0, 0)
         // Answered either way: the queue's picker waits on this to close.
         if (!requireSignIn() || playlists.isEmpty()) return onResult(0, 0, songs.size)
-        viewModelScope.launch {
-            var addedCount = 0
-            var alreadyThereCount = 0
-            var failedCount = 0
-            val uniqueSongs = songs.distinctBy { it.videoId }
-            playlists.forEach { playlist ->
-                val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
-                    ?.songs as? UiState.Success)?.data
-                val known = openSongs ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
-                val knownIds = known?.mapTo(HashSet()) { it.videoId }
-                val missing = uniqueSongs.filterNot { it.videoId in knownIds.orEmpty() }
-                alreadyThereCount += uniqueSongs.size - missing.size
-                missing.chunked(50).forEach { chunk ->
-                    YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
-                        onSuccess = { returned ->
-                            libraryStale = true
-                            addedCount += chunk.size
-                            chunk.forEach { song ->
-                                appendToOpenPlaylist(playlist.browseId, song, returned[song.videoId])
-                            }
-                        },
-                        onFailure = { failedCount += chunk.size },
-                    )
-                }
-            }
-            onResult(addedCount, alreadyThereCount, failedCount)
-        }
+        addToDestinations(playlists, songs.distinctBy { it.videoId }, onResult)
     }
 
-    private enum class AddOutcome { ADDED, ALREADY_THERE, FAILED }
-
-    private suspend fun addOne(playlist: UserPlaylist, song: Song): AddOutcome {
-        val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
-            ?.songs as? UiState.Success)?.data
-        val known = openSongs
-            ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
-        if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
-        return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
-            onSuccess = { added ->
-                libraryStale = true
-                // The playlist's page may be open behind the picker — it is
-                // reachable from a row's own menu on it — so the track goes
-                // into it for the same reason [addSuggestedSong] does.
-                appendToOpenPlaylist(playlist.browseId, song, added[song.videoId])
-                AddOutcome.ADDED
-            },
-            onFailure = { AddOutcome.FAILED },
-        )
+    private fun addToDestinations(
+        playlists: List<UserPlaylist>,
+        songs: List<Song>,
+        onResult: (Int, Int, Int) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val outcomes = playlists.map { playlist ->
+                val id = playlist.browseId
+                val page = _detailStack.value.firstOrNull { it.browseId == id }
+                val partial = page?.continuation != null
+                addMissingSongs(
+                    requested = songs,
+                    open = (page?.songs as? UiState.Success)?.data,
+                    partial = partial,
+                    read = {
+                        // Only the edit read rejects incomplete continuation chains.
+                        if (partial) YtMusicRepository.playlistEntries(id).getOrNull()
+                        else YtMusicRepository.allSongs(id).getOrNull()
+                    },
+                    add = { chunk ->
+                        val result = YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId })
+                        result.onSuccess { returned ->
+                            libraryStale = true
+                            chunk.forEach { song -> appendToOpenPlaylist(id, song, returned[song.videoId]) }
+                        }
+                        result.isSuccess
+                    },
+                )
+            }
+            onResult(outcomes.sumOf { it.added }, outcomes.sumOf { it.alreadyThere }, outcomes.sumOf { it.failed })
+        }
     }
 
     /**

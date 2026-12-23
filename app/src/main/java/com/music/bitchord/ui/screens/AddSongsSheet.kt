@@ -1,18 +1,25 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
@@ -99,7 +106,7 @@ internal fun AddSongsSheet(
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
         Column(
-            Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().imePadding().fillMaxHeight(0.85f).padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -126,15 +133,29 @@ internal fun AddSongsSheet(
                 else -> LazyColumn(Modifier.weight(1f)) {
                     items(response.getOrThrow(), key = { it.videoId }) { song ->
                         val id = song.videoId
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val shape = RoundedCornerShape(7.dp)
+                            AsyncImage(
+                                model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
+                                contentDescription = null,
+                                modifier = Modifier.size(44.dp)
+                                    .clip(shape)
+                                    .thumbnailBorder(shape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                            )
+                            Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    song.artist, style = MaterialTheme.typography.bodySmall,
+                                    song.artist, style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            Spacer(Modifier.width(12.dp))
                             when (addRow(id in ids, pending[id] ?: confirmed[id])) {
                                 AddRow.Adding -> CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp))
                                 AddRow.Added -> Icon(
