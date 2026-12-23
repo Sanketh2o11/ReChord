@@ -2261,6 +2261,7 @@ class PlaybackService : MediaLibraryService() {
             SmbDataSource.RoutingFactory(
                 DefaultDataSource.Factory(this, resolvingFactory(reopenManifests = false)),
             ),
+            mediaIdProvider = { smartBufferFor },
         )
         AudioCache.setUpstream(defaultDataSourceFactory)
         // DsdExtractorsFactory: the stock extractors plus DSF/DFF, which Media3
@@ -2269,6 +2270,7 @@ class PlaybackService : MediaLibraryService() {
             SmbDataSource.RoutingFactory(
                 DefaultDataSource.Factory(this, resolvingFactory(reopenManifests = true)),
             ),
+            mediaIdProvider = { smartBufferFor },
         )
         mediaSourceFactory = DefaultMediaSourceFactory(
             MusicOnlyPlayback.holdingFactory(AudioCache.playbackFactory(playbackDataSourceFactory)),
