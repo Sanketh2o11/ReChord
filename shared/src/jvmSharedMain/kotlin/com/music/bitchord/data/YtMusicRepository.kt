@@ -968,13 +968,15 @@ object YtMusicRepository {
      * shelf that looks complete and silently is not.
      */
     private suspend fun itemsPaged(browseId: String, params: String? = null): List<ShelfItem> =
-        itemsPaged(Innertube.browse(browseId, params), null, Innertube::browseContinuation)
+        itemsPaged(Innertube.browse(browseId, params), null, Innertube::browseContinuation).cards
+
+    data class LibraryCards(val cards: List<ShelfItem>, val complete: Boolean)
 
     private suspend fun itemsPaged(
         first: JsonElement,
         onPartial: ((List<ShelfItem>) -> Unit)?,
         next: suspend (String) -> JsonElement,
-    ): List<ShelfItem> {
+    ): LibraryCards {
         val out = LinkedHashMap<String, ShelfItem>()
         var parsed = InnertubeParser.parseLibraryItemPage(first)
         var page = 1
@@ -991,10 +993,14 @@ object YtMusicRepository {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                break
+                return LibraryCards(out.values.toList(), complete = false)
+            }
+            // Unknown payloads parse as an empty page without a continuation.
+            if (parsed.items.isEmpty() && parsed.continuation == null) {
+                return LibraryCards(out.values.toList(), complete = false)
             }
         }
-        return out.values.toList()
+        return LibraryCards(out.values.toList(), complete = true)
     }
 
     private suspend fun libraryItemsPaged(browseId: String): List<ShelfItem> = itemsPaged(browseId, null)
@@ -1093,14 +1099,14 @@ object YtMusicRepository {
     /**
      * All playlists in user library (including Liked Music and saved playlists).
      */
-    suspend fun libraryPlaylists(onPartial: ((List<ShelfItem>) -> Unit)? = null): Result<List<ShelfItem>> =
+    suspend fun libraryPlaylists(onPartial: ((List<ShelfItem>) -> Unit)? = null): Result<LibraryCards> =
         libraryPlaylists(onPartial, { Innertube.browse(LIBRARY_PLAYLISTS) }, Innertube::browseContinuation)
 
     internal suspend fun libraryPlaylists(
         onPartial: ((List<ShelfItem>) -> Unit)?,
         first: suspend () -> JsonElement,
         next: suspend (String) -> JsonElement,
-    ): Result<List<ShelfItem>> = call("libraryPlaylists") {
+    ): Result<LibraryCards> = call("libraryPlaylists") {
         itemsPaged(first(), onPartial, next)
     }
 

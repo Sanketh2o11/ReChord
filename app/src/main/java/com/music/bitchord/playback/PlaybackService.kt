@@ -120,6 +120,7 @@ import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.YtMusicRepository.LibraryCards
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsRepository
@@ -624,13 +625,12 @@ class PlaybackService : MediaLibraryService() {
         feed
     }
 
-    private var cachedPlaylistCards: Pair<Long, List<ShelfItem>>? = null
+    private var cachedPlaylistCards: AutoPlaylistCache? = null
     private var cachedPlaylistCookie: String? = null
     private val playlistsMutex = Mutex()
-    private val PLAYLISTS_CACHE_TTL_MS = 60_000L
 
     /** Null only if no page loaded before failure or timeout. */
-    private suspend fun fetchPlaylistCards(): List<ShelfItem>? =
+    private suspend fun fetchPlaylistCards(): LibraryCards? =
         autoPlaylistCards { onPartial ->
             YtMusicRepository.libraryPlaylists(onPartial).getOrNull()
                 ?: YtMusicRepository.userPlaylists().getOrNull()?.map {
@@ -641,7 +641,7 @@ class PlaybackService : MediaLibraryService() {
                         videoId = null,
                         browseId = "VL${it.playlistId}",
                     )
-                }
+                }?.let { LibraryCards(it, complete = false) } // Owned-only fallback.
         }
 
     private suspend fun cachedPlaylistCards(): List<ShelfItem>? = playlistsMutex.withLock {
@@ -654,16 +654,13 @@ class PlaybackService : MediaLibraryService() {
         if (cachedPlaylistCookie != null && cachedPlaylistCookie != cookie) {
             cachedPlaylistCards = null
         }
-        cachedPlaylistCards?.let { (at, cards) ->
-            if (SystemClock.elapsedRealtime() - at < PLAYLISTS_CACHE_TTL_MS && cards.isNotEmpty()) return cards
-        }
-        val cards = fetchPlaylistCards()
+        val updated = refreshAutoPlaylists(cachedPlaylistCards, SystemClock::elapsedRealtime) {
+            fetchPlaylistCards()
+        } ?: return null
         if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
-        if (!cards.isNullOrEmpty()) {
-            cachedPlaylistCards = SystemClock.elapsedRealtime() to cards
-            cachedPlaylistCookie = cookie
-        }
-        cards
+        cachedPlaylistCards = updated
+        cachedPlaylistCookie = cookie
+        updated.cards
     }
 
     // After an account switch the old account's lists are not shown, even briefly.
@@ -675,7 +672,7 @@ class PlaybackService : MediaLibraryService() {
     private fun snapshotLiked(): List<Song> =
         com.music.bitchord.data.innertube.Innertube.identity?.let { ofAccount(cachedLiked?.second, cachedLikedCookie, it) }.orEmpty()
     private fun snapshotPlaylistCards(): List<ShelfItem> =
-        com.music.bitchord.data.innertube.Innertube.identity?.let { ofAccount(cachedPlaylistCards?.second, cachedPlaylistCookie, it) }.orEmpty()
+        com.music.bitchord.data.innertube.Innertube.identity?.let { ofAccount(cachedPlaylistCards?.cards, cachedPlaylistCookie, it) }.orEmpty()
     // Any age is fine for an offline fallback; another account's feed is not.
     private fun snapshotHome(): com.music.bitchord.data.model.HomeFeed? =
         ofAccount(cachedHome?.second, cachedHomeCookie, com.music.bitchord.data.innertube.Innertube.identity)
@@ -693,7 +690,7 @@ class PlaybackService : MediaLibraryService() {
         snapshotLiked().isNotEmpty() && cachedLiked?.let { (at, _) -> isFresh(at, LIKED_CACHE_TTL_MS) } == true
 
     private fun isPlaylistsFresh(): Boolean =
-        snapshotPlaylistCards().isNotEmpty() && cachedPlaylistCards?.let { (at, _) -> isFresh(at, PLAYLISTS_CACHE_TTL_MS) } == true
+        snapshotPlaylistCards().isNotEmpty() && cachedPlaylistCards?.fresh(SystemClock.elapsedRealtime()) == true
 
     private fun refreshFolderInBackground(
         session: MediaLibrarySession,
@@ -10799,7 +10796,8 @@ class PlaybackService : MediaLibraryService() {
                         val playlists = if (snapshot.isNotEmpty()) {
                             if (!isPlaylistsFresh()) {
                                 refreshFolderInBackground(session, browser, parentId, params) {
-                                    cachedPlaylistCards()?.size ?: 0
+                                    // Re-notifying on stale data can trigger an immediate refresh loop.
+                                    cachedPlaylistCards()?.takeIf { isPlaylistsFresh() }?.size ?: 0
                                 }
                             }
                             snapshot
@@ -12668,13 +12666,28 @@ internal fun isControllerAllowed(
     autoCompanion ||
     packageName in TRUSTED_CONTROLLER_PACKAGES
 
+internal data class AutoPlaylistCache(val cards: List<ShelfItem>, val verifiedAt: Long?) {
+    fun fresh(now: Long): Boolean = cards.isNotEmpty() && verifiedAt != null && now - verifiedAt < 60_000L
+}
+
+internal suspend fun refreshAutoPlaylists(
+    previous: AutoPlaylistCache?,
+    now: () -> Long,
+    fetch: suspend () -> LibraryCards?,
+): AutoPlaylistCache? {
+    if (previous?.fresh(now()) == true) return previous
+    val result = fetch() ?: return previous?.takeIf { it.cards.isNotEmpty() }
+    if (result.complete) return AutoPlaylistCache(result.cards, now())
+    return previous?.takeIf { it.cards.isNotEmpty() } ?: AutoPlaylistCache(result.cards, null)
+}
+
 // Keep completed pages outside the timeout. Parent cancellation still propagates.
 internal suspend fun autoPlaylistCards(
-    load: suspend ((List<ShelfItem>) -> Unit) -> List<ShelfItem>?,
-): List<ShelfItem>? {
-    var partial: List<ShelfItem>? = null
+    load: suspend ((List<ShelfItem>) -> Unit) -> LibraryCards?,
+): LibraryCards? {
+    var partial: LibraryCards? = null
     return try {
-        withTimeoutOrNull(3_000L) { load { partial = it } } ?: partial
+        withTimeoutOrNull(3_000L) { load { partial = LibraryCards(it, complete = false) } } ?: partial
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

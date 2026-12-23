@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.YtMusicRepository.LibraryCards
 import com.music.bitchord.data.YtMusicRepository.SongPage
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
@@ -10,13 +11,35 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AutoPlaylistsTest {
+    private val first = listOf(ShelfItem("Saved", "", null, null, "VLsaved"))
+    private val full = AutoPlaylistCache(first + ShelfItem("Other", "", null, null, "VLother"), 0L)
+
+    @Test fun partialRefreshKeepsExpiredListAndTimestamp() = runTest {
+        val refreshed = refreshAutoPlaylists(full, { 60_000L }) { LibraryCards(first, complete = false) }
+        assertEquals(full, refreshed)
+        assertEquals(false, refreshed?.fresh(60_000L))
+    }
+
+    @Test fun completeRefreshReflectsDeletions() = runTest {
+        for (remaining in listOf(first, emptyList())) {
+            val refreshed = refreshAutoPlaylists(full, { 60_000L }) { LibraryCards(remaining, complete = true) }
+            assertEquals(AutoPlaylistCache(remaining, 60_000L), refreshed)
+        }
+    }
+
+    @Test fun partialFirstLoadRetriesImmediately() = runTest {
+        val partial = refreshAutoPlaylists(null, { 0L }) { LibraryCards(first, complete = false) }
+        assertEquals(AutoPlaylistCache(first, null), partial)
+        val retried = refreshAutoPlaylists(partial, { 1L }) { LibraryCards(full.cards, complete = true) }
+        assertEquals(full.cards, retried?.cards)
+    }
+
     @Test fun slowSecondPageKeepsCompletedCards() = runTest {
-        val first = listOf(ShelfItem("Saved", "", null, null, "VLsaved"))
         val cards = autoPlaylistCards { publish ->
             publish(first)
             awaitCancellation()
         }
-        assertEquals(first, cards)
+        assertEquals(LibraryCards(first, complete = false), cards)
         assertNull(autoPlaylistCards { awaitCancellation() })
     }
 

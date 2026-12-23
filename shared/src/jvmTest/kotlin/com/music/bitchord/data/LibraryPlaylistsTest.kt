@@ -23,7 +23,8 @@ class LibraryPlaylistsTest {
             assertEquals("next", token)
             Json.parseToJsonElement(card("VLsaved2"))
         }
-        assertEquals(listOf("VLLM", "VLsaved", "VLsaved2"), cards.getOrThrow().map { it.browseId })
+        assertEquals(true, cards.getOrThrow().complete)
+        assertEquals(listOf("VLLM", "VLsaved", "VLsaved2"), cards.getOrThrow().cards.map { it.browseId })
     }
 
     @Test fun failedContinuationKeepsFirstPage() = runBlocking {
@@ -31,8 +32,21 @@ class LibraryPlaylistsTest {
         val cards = YtMusicRepository.libraryPlaylists({ rows -> completed = rows.map { it.browseId } }, { first }) {
             error("offline")
         }
+        assertEquals(false, cards.getOrThrow().complete)
         assertEquals(listOf("VLLM", "VLsaved"), completed)
-        assertEquals(listOf("VLLM", "VLsaved"), cards.getOrThrow().map { it.browseId })
+        assertEquals(listOf("VLLM", "VLsaved"), cards.getOrThrow().cards.map { it.browseId })
+    }
+
+    @Test fun unknownContinuationIsPartial() = runBlocking {
+        val cards = YtMusicRepository.libraryPlaylists(null, { first }) { Json.parseToJsonElement("{}") }
+        assertEquals(false, cards.getOrThrow().complete)
+    }
+
+    @Test fun pageLimitCountsAsComplete() = runBlocking {
+        var pages = 1
+        val cards = YtMusicRepository.libraryPlaylists(null, { first }) { pages++; first }
+        assertEquals(YtMusicRepository.MAX_PAGES, pages)
+        assertEquals(true, cards.getOrThrow().complete)
     }
 
     @Test fun cancellationPropagates() {
