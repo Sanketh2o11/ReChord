@@ -172,11 +172,12 @@ fun DiscordLoginScreen(
     onTokenCaptured: (token: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var webView by remember { mutableStateOf<WebView?>(null) }
+    val page = remember { LoginPage() }
     var canGoBack by remember { mutableStateOf(false) }
 
     AndroidView(
         modifier = modifier.fillMaxSize(),
+        onRelease = page::release,
         factory = { context ->
             WebView(context).apply {
                 // Not cosmetic, and not redundant with the modifier above.
@@ -202,7 +203,7 @@ fun DiscordLoginScreen(
                 var attempts = 0
 
                 fun harvestToken() {
-                    if (captured) return
+                    if (captured || !page.isCurrent(this)) return
                     if (attempts >= MAX_TOKEN_ATTEMPTS) {
                         TrackLog.w(
                             "Discord",
@@ -240,6 +241,7 @@ fun DiscordLoginScreen(
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
+                        if (!page.isCurrent(view)) return
                         canGoBack = view?.canGoBack() == true
                         if (isAllowedDiscordWebUrl(url) && isSignedIn(url)) harvestToken()
                     }
@@ -253,11 +255,11 @@ fun DiscordLoginScreen(
                         result: JsResult,
                     ): Boolean {
                         result.confirm()
-                        if (captured) return true
+                        if (captured || !page.isCurrent(view)) return true
                         // Any page can call alert(). Only a Discord page, and
                         // only a token-shaped payload, may be captured.
                         if (!isAllowedDiscordWebUrl(view.url) || !isDiscordTokenShape(message)) {
-                            view.postDelayed({ harvestToken() }, TOKEN_RETRY_MS)
+                            page.retryAfter(TOKEN_RETRY_MS)
                             return true
                         }
 
@@ -266,7 +268,7 @@ fun DiscordLoginScreen(
                         }
                         if (token == null) {
                             // Client still booting — the key isn't written yet.
-                            view.postDelayed({ harvestToken() }, TOKEN_RETRY_MS)
+                            page.retryAfter(TOKEN_RETRY_MS)
                             return true
                         }
 
@@ -281,13 +283,13 @@ fun DiscordLoginScreen(
                     }
                 }
 
-                webView = this
+                page.attach(this, ::harvestToken)
                 loadUrl("https://discord.com/login")
             }
         },
     )
 
     BackHandler(enabled = canGoBack) {
-        webView?.goBack()
+        page.view?.goBack()
     }
 }

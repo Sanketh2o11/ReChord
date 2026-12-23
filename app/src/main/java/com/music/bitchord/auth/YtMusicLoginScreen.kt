@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.music.bitchord.data.DebugLog as Log
@@ -74,20 +72,21 @@ fun YtMusicLoginScreen(
     /** For a host that needs the WebView set up differently — the TV app, for its remote. */
     configureWebView: (WebView) -> Unit = {},
 ) {
-    var webView by remember { mutableStateOf<WebView?>(null) }
+    val page = remember { LoginPage() }
     val currentOnCaptured by rememberUpdatedState(onCaptured)
     val currentOnUnavailable by rememberUpdatedState(onCaptureUnavailable)
     val currentOnPageReady by rememberUpdatedState(onPageReady)
 
     LaunchedEffect(captureRequest) {
         if (captureRequest == 0) return@LaunchedEffect
-        val view = webView
+        val view = page.view
         if (view == null) currentOnUnavailable()
-        else captureFrom(view, currentOnCaptured, currentOnUnavailable)
+        else captureFrom(view, currentOnCaptured, currentOnUnavailable, page)
     }
 
     AndroidView(
         modifier = modifier.fillMaxSize(),
+        onRelease = page::release,
         factory = { context ->
             if (mode == WebSessionMode.SIGN_IN) {
                 BrowserSession.clearGoogleCookies()
@@ -110,11 +109,12 @@ fun YtMusicLoginScreen(
                         // listener to choose an identity on this very page.
                         // Capturing automatically here is the race that used to
                         // create a fake "Personal" profile and close too soon.
+                        if (!page.isCurrent(view)) return
                         currentOnPageReady(url?.startsWith(MUSIC_ORIGIN) == true)
                     }
                 }
 
-                webView = this
+                page.attach(this)
                 loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/")
             }
         },
@@ -133,6 +133,7 @@ private fun captureFrom(
     view: WebView,
     onCaptured: (CapturedSession) -> Unit,
     onUnavailable: () -> Unit,
+    page: LoginPage,
 ) {
     val cookies = CookieManager.getInstance().getCookie(MUSIC_ORIGIN)
     if (cookies == null || !AuthStore.hasApiSid(cookies)) {
@@ -145,6 +146,7 @@ private fun captureFrom(
     CookieManager.getInstance().flush()
 
     view.evaluateJavascript(YTCFG_PROBE) { raw ->
+        if (!page.isCurrent(view)) return@evaluateJavascript
         val config = raw.parseConfig()
         val loggedIn = config?.get("loggedIn").let {
             it is JsonPrimitive && it.content == "true"
