@@ -18,6 +18,13 @@ class LibraryPlaylistsTest {
          {"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"next"}}}}]
     """)
 
+    @Test fun emptyFirstPageIsIncomplete() = runBlocking {
+        val result = YtMusicRepository.libraryPlaylists(null, { Json.parseToJsonElement("{}") }) {
+            error("Unexpected continuation")
+        }.getOrThrow()
+        assertEquals(YtMusicRepository.LibraryCards(emptyList(), complete = false), result)
+    }
+
     @Test fun retainsLikedAndSavedAcrossPages() = runBlocking {
         val cards = YtMusicRepository.libraryPlaylists(null, { first }) { token ->
             assertEquals("next", token)

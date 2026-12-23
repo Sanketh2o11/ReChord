@@ -1000,7 +1000,7 @@ object YtMusicRepository {
                 return LibraryCards(out.values.toList(), complete = false)
             }
         }
-        return LibraryCards(out.values.toList(), complete = true)
+        return LibraryCards(out.values.toList(), complete = out.isNotEmpty())
     }
 
     private suspend fun libraryItemsPaged(browseId: String): List<ShelfItem> = itemsPaged(browseId, null)

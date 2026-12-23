@@ -20,8 +20,15 @@ class AutoPlaylistsTest {
         assertEquals(false, refreshed?.fresh(60_000L))
     }
 
+    @Test fun emptyRefreshPreservesSnapshotAndTimestamp() = runTest {
+        val empty = LibraryCards(emptyList(), complete = false)
+        assertEquals(full, refreshAutoPlaylists(full, { 60_000L }) { empty })
+        assertEquals(AutoPlaylistCache(emptyList(), null), refreshAutoPlaylists(null, { 0L }) { empty })
+    }
+
     @Test fun completeRefreshReflectsDeletions() = runTest {
-        for (remaining in listOf(first, emptyList())) {
+        val likedOnly = listOf(ShelfItem("Liked Music", "", null, null, "VLLM"))
+        for (remaining in listOf(first, likedOnly)) {
             val refreshed = refreshAutoPlaylists(full, { 60_000L }) { LibraryCards(remaining, complete = true) }
             assertEquals(AutoPlaylistCache(remaining, 60_000L), refreshed)
         }
