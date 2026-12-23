@@ -66,6 +66,9 @@
     <string name="auto_empty_offline_subtitle">Download songs on your phone to listen here</string>
     <string name="auto_unavailable_title">Content unavailable</string>
     <string name="auto_unavailable_subtitle">Reopen the folder and try again</string>
+    <string name="add_songs">Add songs</string>
+    <string name="playlist_song_failed">Couldn’t add %1$s. Try again.</string>
+    <string name="playlist_search_failed">Couldn’t search for songs.</string>
     <string name="add_to_playlist">Add to playlist</string>
     <string name="add_to_library">Add to library</string>
     <string name="remove_from_library">Remove from library</string>

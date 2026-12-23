@@ -338,6 +338,7 @@ fun DetailScreen(
      * wouldn't just be refused.
      */
     onToggleLibrary: (() -> Unit)? = null,
+    onAddSongs: (() -> Unit)? = null,
     /**
      * Subscribes to this artist's channel, or unsubscribes —
      * [DetailPage.subscription] says which way round. The artist page's answer
@@ -609,6 +610,7 @@ fun DetailScreen(
                         // A folder's credit says where its tracks live, not who made them.
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
+                        onAddSongs = onAddSongs,
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
                     )
                 }
@@ -938,6 +940,7 @@ private fun ReleaseHeader(
     onShuffle: () -> Unit,
     onArtistClick: ((String, String) -> Unit)?,
     onToggleLibrary: (() -> Unit)?,
+    onAddSongs: (() -> Unit)?,
     /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
     onDownloadAll: (() -> Unit)? = null,
 ) {
@@ -1105,10 +1108,22 @@ private fun ReleaseHeader(
             )
         }
 
-        if (songs.isNotEmpty()) {
-            // Only where YouTube said the release can be saved and the caller
-            // is willing to take the write — see [onToggleLibrary].
-            val library = page.library?.takeIf { onToggleLibrary != null }
+        val action = playlistAction(
+            page.browseId, page.type, signedIn = onToggleLibrary != null,
+            editable = onAddSongs != null, hasLibrary = page.library != null,
+        )
+        val library = page.library
+        if (songs.isEmpty() && action == PlaylistAction.AddSongs && page.songs !is UiState.Loading) {
+            Spacer(Modifier.height(18.dp))
+            ActionPill(
+                icon = BitChordIcons.Plus,
+                label = stringResource(R.string.add_songs),
+                onClick = { onAddSongs?.invoke() },
+                filled = true,
+                size = RELEASE_SIDE_BUTTON,
+                modifier = Modifier.widthIn(max = RELEASE_ACTIONS_MAX_WIDTH).fillMaxWidth().padding(horizontal = HEADER_GUTTER),
+            )
+        } else if (songs.isNotEmpty()) {
             Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier
@@ -1166,7 +1181,14 @@ private fun ReleaseHeader(
                     size = RELEASE_SIDE_BUTTON,
                     modifier = Modifier.weight(1f),
                 )
-                if (library != null) {
+                if (action == PlaylistAction.AddSongs) {
+                    CircleIconButton(
+                        icon = BitChordIcons.Plus,
+                        contentDescription = stringResource(R.string.add_songs),
+                        onClick = { onAddSongs?.invoke() },
+                        size = RELEASE_SIDE_BUTTON,
+                    )
+                } else if (action == PlaylistAction.Library && library != null) {
                     CircleIconButton(
                         // A tick, not a filled-in plus: the pair reads as
                         // "not yet / done", which is what the state is.
