@@ -109,9 +109,9 @@ class AnalysisStore(
      * tempo: a failure is cheap to rediscover and worth rediscovering, since
      * the reason for it is usually missing bytes rather than the track itself.
      */
-    fun save(trackId: String, analysis: TrackAnalysis) {
-        if (trackId.isBlank() || !analysis.isUsable) return
-        runCatching {
+    fun save(trackId: String, analysis: TrackAnalysis): Boolean {
+        if (trackId.isBlank() || !analysis.isUsable) return false
+        val saved = runCatching {
             directory.mkdirs()
             val file = File(directory, fileNameFor(trackId))
             // Written aside and moved into place, so a kill mid-write leaves the old entry
@@ -127,6 +127,7 @@ class AnalysisStore(
             known[trackId] = true
         }.onFailure { AnalysisLog.warn("Could not store analysis for $trackId", it) }
         prune()
+        return saved.isSuccess
     }
 
     /**

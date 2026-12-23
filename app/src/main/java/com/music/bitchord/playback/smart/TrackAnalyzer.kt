@@ -153,7 +153,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      */
     private val resolver by lazy { context.contentResolver }
 
-    private val results = ConcurrentHashMap<String, TrackAnalysis>()
+    private val results = MixResultCache<TrackAnalysis>()
     private val running = ConcurrentHashMap.newKeySet<String>()
     private val sourceAnalysisUris = ConcurrentHashMap<String, Uri>()
     private val sourceResolutions = ConcurrentHashMap.newKeySet<String>()
@@ -191,9 +191,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * truncated stops being re-decoded on every tick.
      */
     private val shortDecodes = ConcurrentHashMap<String, Int>()
-
-    /** Tracks already looked for on disk this session; see [restoreOnce]. */
-    private val restoreAttempted = ConcurrentHashMap.newKeySet<String>()
 
     /** Results that survive the process, so a track is measured once and stays measured. */
     private val store = AnalysisStore { context.filesDir }
@@ -257,15 +254,11 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * which is not having it at all.
      */
     private fun restoreOnce(trackId: String) {
-        if (results.containsKey(trackId)) return
-        // The set doubles as the once-guard: add() is true only for the first
-        // caller, so a track with nothing stored is looked for once per session
-        // rather than on every tick.
-        if (!restoreAttempted.add(trackId)) return
+        if (!results.begin(trackId)) return
         executor.execute {
             val stored = store.load(trackId) ?: return@execute
             Log.d(TAG, "Restored analysis for $trackId: bpm=${stored.bpm} conf=${stored.beatConfidence}")
-            results.putIfAbsent(trackId, stored)
+            results.complete(trackId, stored)
         }
     }
 
@@ -445,8 +438,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                         // mix-out anchor, the energy curve — and storing one
                         // would freeze a deliberately partial answer in place of
                         // the complete one that supersedes it minutes later.
-                        store.save(trackId, whole)
-                        restoreAttempted.add(trackId)
+                        if (store.save(trackId, whole)) results.markSaved(trackId, whole)
                     } else if (outcome.decodedShort &&
                         shortDecodes.merge(trackId, 1, Int::plus)!! >= MAX_SHORT_DECODE_ATTEMPTS
                     ) {
@@ -1550,7 +1542,12 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         return bands
     }
 
+    internal fun trimResults(active: List<String>) {
+        results.trim(active) { it in running || it in provisional }
+    }
+
     fun release() {
+        results.release()
         executor.shutdownNow()
         sourceResolutionScope.cancel()
         sourceAnalysisUris.clear()
@@ -1559,7 +1556,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         headAttempts.clear()
         headSkipLogged.clear()
         provisional.clear()
-        restoreAttempted.clear()
         shortDecodes.clear()
         badRenditions.clear()
         triedRenditions.clear()

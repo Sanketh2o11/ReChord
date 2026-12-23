@@ -28,6 +28,7 @@ import com.music.bitchord.playback.smart.CrossfadeMode
 import com.music.bitchord.playback.smart.LoopMix
 import com.music.bitchord.playback.smart.FILTER_ECHO_AT
 import com.music.bitchord.playback.smart.FilterTransitionVariant
+import com.music.bitchord.playback.smart.MixResultCache
 import com.music.bitchord.playback.smart.MixWaveform
 import com.music.bitchord.playback.smart.TrackAnalysis
 import com.music.bitchord.playback.smart.TransitionPlan
@@ -232,6 +233,7 @@ class CrossfadeController(
     private val syncedLines: suspend (MediaItem, Long) -> List<LyricLine>? = { _, _ -> null },
     /** The loudness-normalisation gain a track plays at, so the incoming deck is levelled like its player. */
     private val loudnessGain: (String) -> Float = { 1f },
+    private val trimAnalyses: (List<String>) -> Unit = {},
     /** The session's playhead moved on purpose during a loop mix: a loop wrap (true) or a re-anchor (false). */
     private val onMixPositionJump: (wrapped: Boolean) -> Unit = {},
 ) {
@@ -866,6 +868,7 @@ class CrossfadeController(
     }
 
     fun release() {
+        lyricSpans.release()
         clearAutoMixVisual()
         tickerJob?.cancel()
         tickerJob = null
@@ -1397,6 +1400,13 @@ class CrossfadeController(
         val currentItem = player.currentMediaItem
         val nextIndex = player.nextMediaItemIndex
         val nextItem = if (nextIndex == C.INDEX_UNSET) null else player.getMediaItemAt(nextIndex)
+        val protectedIds = listOfNotNull(
+            currentItem?.mediaId, nextItem?.mediaId,
+            outgoing?.currentMediaItem?.mediaId, incoming?.currentMediaItem?.mediaId,
+            outgoingAnalysis.trackId, incomingAnalysis.trackId,
+        )
+        trimAnalyses(protectedIds)
+        lyricSpans.trim(protectedIds)
         AppSettings.smartAnalysis.value = SmartAnalysis(
             current = currentItem?.let { stateOf(it, analysisFor(it)) } ?: TrackAnalysisState.WAITING,
             next = nextItem?.let { stateOf(it, analysisFor(it)) } ?: TrackAnalysisState.WAITING,
@@ -2549,13 +2559,12 @@ class CrossfadeController(
     /** Synced-lyric spans per media id, once asked: [LyricSpans.spans] null when the song has none. */
     private class LyricSpans(val spans: List<LoopMix.Span>?)
 
-    private val lyricSpans = java.util.concurrent.ConcurrentHashMap<String, LyricSpans>()
-    private val lyricsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val lyricSpans = MixResultCache<LyricSpans>()
 
     /** Asks for [item]'s synced lyrics once; a loop they vouch for needs no vocal mask. */
     private fun askLyrics(item: MediaItem, durationMs: Long) {
         val id = item.mediaId
-        if (!lyricsAsked.add(id)) return
+        if (!lyricSpans.begin(id)) return
         scope.launch(Dispatchers.IO) {
             val lines = runCatching { syncedLines(item, durationMs) }.getOrNull()
             // Only line-synced lyrics say where a voice is; plain text says nothing about time.
@@ -2567,7 +2576,9 @@ class CrossfadeController(
                     },
                 )
             }
-            lyricSpans[id] = LyricSpans(spans)
+            lyricSpans.complete(id, LyricSpans(spans))
+        }.invokeOnCompletion { failure ->
+            if (failure != null) lyricSpans.complete(id, LyricSpans(null))
         }
     }
 
