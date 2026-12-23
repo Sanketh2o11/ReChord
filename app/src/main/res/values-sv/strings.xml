@@ -64,6 +64,7 @@
     <string name="auto_unavailable_title">Innehåll otillgängligt</string>
     <string name="auto_unavailable_subtitle">Öppna mappen igen och försök på nytt</string>
     <string name="add_songs">Lägg till låtar</string>
+    <string name="playlist_song_adding">Lägger till i spellistan</string>
     <string name="playlist_song_failed">Kunde inte lägga till %1$s. Försök igen.</string>
     <string name="playlist_search_failed">Kunde inte söka efter låtar.</string>
     <string name="add_to_playlist">Lägg till i spellista</string>

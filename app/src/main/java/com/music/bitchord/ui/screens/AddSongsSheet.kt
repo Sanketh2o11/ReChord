@@ -75,7 +75,7 @@ internal fun shouldReloadPlaylists(
     page.library == null && !isLikedPage(page.browseId) && !page.browseId.startsWith("local:") &&
     page.editableRows(noTracks) != null
 
-internal enum class AddRow { Ready, Adding, Added }
+enum class AddRow { Ready, Adding, Added }
 
 internal fun addRow(existing: Boolean, pending: AddRow?, rating: LikeStatus? = null) = when {
     pending == AddRow.Adding -> AddRow.Adding

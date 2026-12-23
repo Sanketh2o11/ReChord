@@ -43,6 +43,7 @@
     <string name="shuffle">Zufallswiedergabe</string>
     <string name="more">Mehr</string>
     <string name="add_songs">Songs hinzufügen</string>
+    <string name="playlist_song_adding">Wird zur Playlist hinzugefügt</string>
     <string name="playlist_song_failed">%1$s konnte nicht hinzugefügt werden. Versuche es erneut.</string>
     <string name="playlist_search_failed">Songs konnten nicht gesucht werden.</string>
     <string name="add_to_playlist">Zur Playlist hinzufügen</string>

@@ -7,6 +7,9 @@ import com.music.bitchord.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -88,6 +91,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -312,6 +317,7 @@ fun DetailScreen(
     onSectionItemClick: (ShelfItem) -> Unit,
     onArtistClick: (String, String) -> Unit,
     onAddSuggested: (Song) -> Unit,
+    suggestedState: (String) -> AddRow = { AddRow.Ready },
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -474,6 +480,28 @@ fun DetailScreen(
     val suggested = remember(page.suggestedSongs, songs, query) {
         val inPlaylist = songs.mapTo(HashSet()) { it.videoId }
         page.suggestedSongs.filterNot { it.videoId in inPlaylist }.matching(query).map { it.value }
+    }
+
+    // Only animate a confirmed tap in this view. Filtering, re-sorting or reopening
+    // drops the animation, without losing the ViewModel's pending/check state.
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val playlistRows = page.type == BrowseType.PLAYLIST || page.browseId.startsWith("local:playlist:")
+    val taps = remember(page.browseId, query, songSort, reduced) { mutableStateMapOf<String, Unit>() }
+    val moving = taps.keys.filter { suggestedState(it) == AddRow.Added }
+    val finished = taps.keys.filter { suggestedState(it) == AddRow.Ready }
+    LaunchedEffect(finished) { finished.forEach { taps.remove(it) } }
+    // Default order appends, so its index remains stable. Sorted inserts can
+    // shift every index. Distinguish repeated videos by occurrence there.
+    val occurrences = remember(songs, songSort, playlistRows) {
+        if (!playlistRows || songSort == SongSort.DEFAULT) null else {
+            val counts = mutableMapOf<String, Int>()
+            IntArray(songs.size) { index ->
+                val id = songs[index].videoId
+                val occurrence = counts[id] ?: 0
+                counts[id] = occurrence + 1
+                occurrence
+            }
+        }
     }
 
     // A device folder's tab and Downloads selection. The selection answers
@@ -786,11 +814,12 @@ fun DetailScreen(
                     }
                     itemsIndexed(
                         items = matches,
-                        key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
+                        key = { _, entry -> "${occurrences?.get(entry.index) ?: entry.index}_${entry.value.videoId}" },
                     ) { position, entry ->
                         val song = entry.value
                         val isCurrent = isCurrentRow(song)
                         SongRow(
+                            modifier = suggestedMotion(moving, entering = song.videoId),
                             song = if (numbered) {
                                 song
                             } else {
@@ -829,7 +858,9 @@ fun DetailScreen(
             // into the list above — see [DetailPage.suggestedSongs].
             if (suggested.isNotEmpty()) {
                 item(key = "suggested-heading") {
-                    SectionHeading(stringResource(R.string.suggested), palette)
+                    Box(suggestedMotion(moving)) {
+                        SectionHeading(stringResource(R.string.suggested), palette)
+                    }
                 }
                 val isSuggestedCurrent = playingRowMatcher(suggested, currentSong)
                 itemsIndexed(
@@ -841,7 +872,12 @@ fun DetailScreen(
                         palette = palette,
                         onClick = { onSongClick(suggested, index) },
                         onLongPress = { onSongLongPress(song) },
-                        onAdd = { onAddSuggested(song) },
+                        modifier = suggestedMotion(moving, leaving = song.videoId),
+                        state = suggestedState(song.videoId),
+                        onAdd = {
+                            onAddSuggested(song)
+                            if (!reduced && playlistRows) taps[song.videoId] = Unit
+                        },
                         downloadedTint = downloadedTint,
                         isCurrent = isSuggestedCurrent(song),
                         isPlaying = isSuggestedCurrent(song) && isPlaying,
@@ -2154,12 +2190,14 @@ private fun SuggestedSongRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     onAdd: () -> Unit,
+    state: AddRow,
+    modifier: Modifier,
     downloadedTint: Color? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .longPressMenuClickable(
                 onClick = onClick,
@@ -2202,20 +2240,42 @@ private fun SuggestedSongRow(
             DownloadedBadge(song.videoId, downloadedTint)
         }
         Spacer(Modifier.width(8.dp))
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(palette.accent.copy(alpha = 0.16f))
-                .clickable(onClick = onAdd),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.add_to_playlist),
-                tint = palette.accent,
-                modifier = Modifier.size(20.dp),
-            )
+        SuggestedAddButton(state, palette.accent, onAdd)
+    }
+}
+
+private fun LazyItemScope.suggestedMotion(
+    moving: List<String>,
+    entering: String? = null,
+    leaving: String? = null,
+): Modifier = if (moving.isEmpty()) Modifier else Modifier.animateItem(
+    fadeInSpec = if (entering != null && entering in moving) tween(180) else null,
+    fadeOutSpec = if (leaving != null && leaving in moving) tween(160) else null,
+    placementSpec = tween(240),
+)
+
+@Composable
+internal fun SuggestedAddButton(state: AddRow, accent: Color, onAdd: () -> Unit) {
+    val addingLabel = if (state == AddRow.Adding) stringResource(R.string.playlist_song_adding) else null
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(accent.copy(alpha = 0.16f))
+            .clickable(enabled = state == AddRow.Ready, role = Role.Button, onClick = onAdd)
+            .semantics { if (addingLabel != null) contentDescription = addingLabel },
+        contentAlignment = Alignment.Center,
+    ) {
+        when (state) {
+            AddRow.Ready -> Icon(Icons.Rounded.Add, stringResource(R.string.add_to_playlist), Modifier.size(20.dp), accent)
+            AddRow.Added -> Icon(BitChordIcons.Check, stringResource(R.string.song_added_to_playlist), Modifier.size(20.dp), accent)
+            AddRow.Adding -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp).clearAndSetSemantics { },
+                    strokeWidth = 2.dp,
+                    color = accent,
+                )
+            }
         }
     }
 }

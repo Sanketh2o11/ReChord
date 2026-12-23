@@ -42,6 +42,7 @@
     <string name="shuffle">隨機播放</string>
     <string name="more">更多</string>
     <string name="add_songs">新增歌曲</string>
+    <string name="playlist_song_adding">正在加入播放清單</string>
     <string name="playlist_song_failed">無法新增「%1$s」。請再試一次。</string>
     <string name="playlist_search_failed">無法搜尋歌曲。</string>
     <string name="add_to_playlist">新增到播放列表</string>

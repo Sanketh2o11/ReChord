@@ -42,6 +42,7 @@
     <string name="shuffle">Acak</string>
     <string name="more">Lainnya</string>
     <string name="add_songs">Tambahkan lagu</string>
+    <string name="playlist_song_adding">Menambahkan ke playlist</string>
     <string name="playlist_song_failed">Gagal menambahkan %1$s. Coba lagi.</string>
     <string name="playlist_search_failed">Gagal mencari lagu.</string>
     <string name="add_to_playlist">Tambahkan ke playlist</string>

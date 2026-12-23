@@ -13,6 +13,7 @@ import com.music.bitchord.auth.sessionId
 import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
@@ -997,6 +998,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _playlistsLoading = MutableStateFlow(false)
     val playlistsLoading: StateFlow<Boolean> = _playlistsLoading.asStateFlow()
 
+    internal var suggestedAdds = SuggestedAdds()
+        private set
     private var playlistSession = PlaylistSession()
 
     internal fun playlistRevision(id: String) = playlistSession.revision(id)
@@ -1385,39 +1388,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * than after a re-fetch. A response that named no id still adds the row;
      * it just can't offer to take it back out yet.
      */
-    fun addSuggestedSong(browseId: String, song: Song) {
-        // The app's own playlist: kept on the device, so no account and no
-        // request — just the same two halves as below.
-        if (com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(browseId) != null) {
-            com.music.bitchord.data.spotify.LocalPlaylistStore.addSong(browseId, song)
-            _detailStack.value = _detailStack.value.map { page ->
-                if (page.browseId != browseId) page
-                else page.copy(suggestedSongs = page.suggestedSongs.filterNot { it.videoId == song.videoId })
-            }
-            appendToOpenPlaylist(browseId, song, null)
-            return
-        }
-        if (!requireSignIn()) return
-        val playlistId = browseId.removePrefix("VL")
-        viewModelScope.launch {
-            YtMusicRepository.addToPlaylist(playlistId, listOf(song.videoId)).fold(
-                onSuccess = { added ->
-                    libraryStale = true
+    fun addSuggestedSong(browseId: String, song: Song, onFailure: () -> Unit) {
+        val local = LocalPlaylistStore.getPlaylist(browseId) != null
+        if (!local && !requireSignIn()) return
+        val session = suggestedAdds
+        session.start(
+            viewModelScope, browseId to song.videoId,
+            local = if (local) ({ LocalPlaylistStore.addSong(browseId, song) }) else null,
+            send = {
+                YtMusicRepository.addToPlaylist(browseId.removePrefix("VL"), listOf(song.videoId))
+                    .onSuccess { if (session === suggestedAdds) libraryStale = true }
+                    .map { it[song.videoId] }
+            },
+            move = { entry ->
+                if (session === suggestedAdds) {
                     _detailStack.value = _detailStack.value.map { page ->
-                        if (page.browseId != browseId) {
-                            page
-                        } else {
-                            page.copy(
-                                suggestedSongs = page.suggestedSongs
-                                    .filterNot { it.videoId == song.videoId },
-                            )
-                        }
+                        if (page.browseId != browseId) page
+                        else page.copy(suggestedSongs = page.suggestedSongs.filterNot { it.videoId == song.videoId })
                     }
-                    appendToOpenPlaylist(browseId, song, added[song.videoId])
-                },
-                onFailure = {},
-            )
-        }
+                    appendToOpenPlaylist(browseId, song, entry)
+                }
+            },
+            fail = { if (session === suggestedAdds) onFailure() },
+        )
     }
 
     /**
@@ -4039,6 +4032,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         likedSyncJob?.cancel()
         LikeState.clear()
         _playlistsLoading.value = false
+        suggestedAdds = SuggestedAdds()
         playlistSession = PlaylistSession()
         _playlists.value = emptyList()
         _playlistOwned.value = emptyMap()
@@ -4106,6 +4100,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         likedSyncJob?.cancel()
         LikeState.clear()
         _playlistsLoading.value = false
+        suggestedAdds = SuggestedAdds()
         playlistSession = PlaylistSession()
         _playlists.value = emptyList()
         _playlistOwned.value = emptyMap()

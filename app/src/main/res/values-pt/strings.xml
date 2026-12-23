@@ -45,6 +45,7 @@
     <string name="shuffle">Aleatório</string>
     <string name="more">Mais</string>
     <string name="add_songs">Adicionar músicas</string>
+    <string name="playlist_song_adding">A adicionar à playlist</string>
     <string name="playlist_song_failed">Não foi possível adicionar %1$s. Tente novamente.</string>
     <string name="playlist_search_failed">Não foi possível buscar músicas.</string>
     <string name="add_to_playlist">Adicionar à playlist</string>

@@ -67,6 +67,7 @@
     <string name="auto_unavailable_title">محتوا در دسترس نیست</string>
     <string name="auto_unavailable_subtitle">پوشه را دوباره باز کرده و تلاش کنید</string>
     <string name="add_songs">افزودن آهنگ</string>
+    <string name="playlist_song_adding">در حال افزودن به فهرست پخش</string>
     <string name="playlist_song_failed">%1$s اضافه نشد. دوباره تلاش کنید.</string>
     <string name="playlist_search_failed">جستجوی آهنگ‌ها انجام نشد.</string>
     <string name="add_to_playlist">افزودن به لیست پخش</string>

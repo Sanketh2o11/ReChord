@@ -45,6 +45,7 @@
     <string name="shuffle">Перемешать</string>
     <string name="more">Ещё</string>
     <string name="add_songs">Добавить песни</string>
+    <string name="playlist_song_adding">Добавление в плейлист</string>
     <string name="playlist_song_failed">Не удалось добавить %1$s. Повторите попытку.</string>
     <string name="playlist_search_failed">Не удалось выполнить поиск песен.</string>
     <string name="add_to_playlist">Добавить в плейлист</string>

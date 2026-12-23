@@ -42,6 +42,7 @@
     <string name="shuffle">สุ่มเล่น</string>
     <string name="more">เพิ่มเติม</string>
     <string name="add_songs">เพิ่มเพลง</string>
+    <string name="playlist_song_adding">กำลังเพิ่มลงในเพลย์ลิสต์</string>
     <string name="playlist_song_failed">เพิ่ม %1$s ไม่สำเร็จ ลองอีกครั้ง</string>
     <string name="playlist_search_failed">ค้นหาเพลงไม่สำเร็จ</string>
     <string name="add_to_playlist">เพิ่มลงเพลย์ลิสต์</string>

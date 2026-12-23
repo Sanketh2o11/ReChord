@@ -46,6 +46,7 @@
     <string name="shuffle">Losowo</string>
     <string name="more">Więcej</string>
     <string name="add_songs">Dodaj utwory</string>
+    <string name="playlist_song_adding">Dodawanie do playlisty</string>
     <string name="playlist_song_failed">Nie udało się dodać %1$s. Spróbuj ponownie.</string>
     <string name="playlist_search_failed">Nie udało się wyszukać utworów.</string>
     <string name="add_to_playlist">Dodaj do playlisty</string>

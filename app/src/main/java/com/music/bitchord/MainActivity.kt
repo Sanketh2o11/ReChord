@@ -3905,7 +3905,12 @@ private fun BitChordApp(
                                     },
                                     playlistAction = action,
                                     onAddSongs = { addingSongs = true },
-                                    onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
+                                    suggestedState = { id -> viewModel.suggestedAdds.state(page.browseId to id) },
+                                    onAddSuggested = { song ->
+                                        viewModel.addSuggestedSong(page.browseId, song) {
+                                            showQueueNotice(context.getString(R.string.playlist_song_failed, song.title))
+                                        }
+                                    },
                                     // Saving is an account action, so it isn't offered to a
                                     // guest at all — same as the like and add-to-playlist rows
                                     // in the track menu.

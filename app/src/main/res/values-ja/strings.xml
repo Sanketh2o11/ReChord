@@ -42,6 +42,7 @@
     <string name="shuffle">シャッフル</string>
     <string name="more">その他</string>
     <string name="add_songs">曲を追加</string>
+    <string name="playlist_song_adding">プレイリストに追加中</string>
     <string name="playlist_song_failed">%1$s を追加できませんでした。もう一度お試しください。</string>
     <string name="playlist_search_failed">曲を検索できませんでした。</string>
     <string name="add_to_playlist">プレイリストに追加</string>
