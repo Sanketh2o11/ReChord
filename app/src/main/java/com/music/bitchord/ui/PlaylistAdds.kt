@@ -1,6 +1,15 @@
 package com.music.bitchord.ui
 
+import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.UiState
+
+/** null means we don't know the contents. Only the empty-list message stands for zero rows. */
+internal fun DetailPage.editableRows(noTracks: String): List<Song>? = when (val state = songs) {
+    is UiState.Success -> state.data
+    is UiState.Error -> if (state.message == noTracks) emptyList() else null
+    UiState.Loading -> null
+}
 
 internal data class PlaylistAdds(val added: Int, val alreadyThere: Int, val failed: Int)
 

@@ -789,7 +789,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> {
                     // Only a direct add from this sheet changes the head of the open list.
                     if (LikeState.overrides.value[song.videoId] == LikeStatus.LIKE) {
-                        _detailStack.value = _detailStack.value.map { it.prependLiked(song) }
+                        val noTracks = text(R.string.no_tracks_here)
+                        _detailStack.value = _detailStack.value.map { it.prependLiked(song, noTracks) }
                     }
                     onResult(1, 0, 0)
                 }
@@ -1017,13 +1018,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         _playlistsLoading.value = true
         viewModelScope.launch {
-            val result = YtMusicRepository.userPlaylists()
-            if (session !== playlistSession || identity != listenerKey()) return@launch
-            result.onSuccess {
-                _playlists.value = it
-                session.catalogLoaded()
+            try {
+                val result = YtMusicRepository.userPlaylists()
+                if (session !== playlistSession || identity != listenerKey()) return@launch
+                result.onSuccess {
+                    _playlists.value = it
+                    session.catalogLoaded()
+                }
+            } finally {
+                // An old request must not clear a newer listener's in-flight flag.
+                if (session === playlistSession) _playlistsLoading.value = false
             }
-            _playlistsLoading.value = false
         }
     }
 
@@ -1433,11 +1438,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val added = song.copy(setVideoId = setVideoId)
         _detailStack.value = _detailStack.value.map { page ->
             if (page.browseId != browseId) return@map page
-            val songs = when (val state = page.songs) {
-                is UiState.Success -> state.data
-                is UiState.Error -> if (state.message == text(R.string.no_tracks_here)) emptyList() else return@map page
-                UiState.Loading -> return@map page
-            }
+            val songs = page.editableRows(text(R.string.no_tracks_here)) ?: return@map page
             // Already there — a track added twice is two real entries on
             // YouTube's side, but a duplicate row from a double tap is not
             // something the user asked for.

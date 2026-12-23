@@ -164,6 +164,7 @@ import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.model.SearchHistoryEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.scrobbling.LastFM
@@ -373,6 +374,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import com.music.bitchord.ui.player.LocalPlayerDock
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.screens.AddSongsSheet
+import com.music.bitchord.ui.screens.shouldReloadPlaylists
 import com.music.bitchord.ui.screens.playlistAction
 import com.music.bitchord.ui.screens.PlaylistAction
 import com.music.bitchord.ui.screens.DetailScreen
@@ -3801,6 +3803,23 @@ private fun BitChordApp(
                                     page.browseId, page.type, signedIn, ownership[page.browseId],
                                     candidate != null, page.library,
                                 )
+                                var catalogRetryUsed by remember(page.browseId, activeAccountId, activeProfileId) {
+                                    mutableStateOf(false)
+                                }
+                                if (page.browseId == detail?.browseId && shouldReloadPlaylists(
+                                        page, signedIn, ownership[page.browseId], candidate != null,
+                                        stringResource(R.string.no_tracks_here),
+                                    )
+                                ) {
+                                    LaunchedEffect(page.browseId, activeAccountId, activeProfileId) {
+                                        if (catalogRetryUsed) return@LaunchedEffect
+                                        // A startup fetch may still own the loading flag. A success
+                                        // refreshes the cache, making the non-forced call a no-op.
+                                        viewModel.playlistsLoading.first { !it }
+                                        catalogRetryUsed = true
+                                        viewModel.loadPlaylists(force = false)
+                                    }
+                                }
                                 if (action == PlaylistAction.Disabled && signedIn && candidate != null &&
                                     page.songs !is UiState.Loading && ownership[page.browseId] == null
                                 ) {

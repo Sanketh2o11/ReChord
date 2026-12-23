@@ -27,9 +27,9 @@ internal fun changeRating(
     }
 }
 
-internal fun DetailPage.prependLiked(song: Song): DetailPage {
-    if (!isLikedPage(browseId) || songs is UiState.Loading) return this
-    val existing = (songs as? UiState.Success)?.data.orEmpty()
+internal fun DetailPage.prependLiked(song: Song, noTracks: String): DetailPage {
+    if (!isLikedPage(browseId)) return this
+    val existing = editableRows(noTracks) ?: return this
     return copy(songs = UiState.Success(listOf(song) + existing.filterNot { it.videoId == song.videoId }))
 }
 

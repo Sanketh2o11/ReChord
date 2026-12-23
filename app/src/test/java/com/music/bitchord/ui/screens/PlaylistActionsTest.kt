@@ -1,12 +1,32 @@
 package com.music.bitchord.ui.screens
 
 import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.DetailPage
+import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.LibraryState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PlaylistActionsTest {
+    @Test fun retryOnlyMissingEligibleCatalogEntries() {
+        val page = DetailPage("VLPL1", "", "", null, UiState.Success(emptyList()), BrowseType.PLAYLIST)
+        fun retry(target: DetailPage = page, signedIn: Boolean = true, owned: Boolean? = true, listed: Boolean = false) =
+            shouldReloadPlaylists(target, signedIn, owned, listed, "No tracks here")
+
+        assertEquals(true, retry())
+        assertEquals(true, retry(owned = null))
+        assertEquals(true, retry(page.copy(songs = UiState.Error("No tracks here"))))
+        assertEquals(false, retry(listed = true))
+        for (id in listOf("LM", "VLLM", "local:123")) assertEquals(false, retry(page.copy(browseId = id)))
+        assertEquals(false, retry(page.copy(type = BrowseType.ALBUM)))
+        assertEquals(false, retry(signedIn = false))
+        assertEquals(false, retry(page.copy(library = LibraryState("PL1", false))))
+        assertEquals(false, retry(owned = false))
+        assertEquals(false, retry(page.copy(songs = UiState.Loading)))
+        assertEquals(false, retry(page.copy(songs = UiState.Error("No signal"))))
+    }
+
     @Test fun headerPriority() {
         for (owned in listOf(true, false, null)) {
             for (library in listOf(null, LibraryState("id", false))) {

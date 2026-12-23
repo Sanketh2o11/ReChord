@@ -1112,7 +1112,7 @@ private fun ReleaseHeader(
         }
 
         val library = page.library
-        if (songs.isEmpty() && action.opensSheet && page.songs !is UiState.Loading) {
+        if (action.showEmptyAdd(page, stringResource(R.string.no_tracks_here))) {
             Spacer(Modifier.height(18.dp))
             ActionPill(
                 icon = BitChordIcons.Plus,

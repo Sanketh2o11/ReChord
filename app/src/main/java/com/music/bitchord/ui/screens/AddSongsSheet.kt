@@ -26,6 +26,8 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.LibraryState
 import com.music.bitchord.ui.isLikedPage
+import com.music.bitchord.ui.editableRows
+import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.ui.icons.BitChordIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -59,6 +61,19 @@ internal fun playlistAction(
     type == BrowseType.PLAYLIST && owned == true && listed -> PlaylistAction.AddSongs
     else -> PlaylistAction.Disabled
 }
+
+internal fun PlaylistAction.showEmptyAdd(page: DetailPage, noTracks: String): Boolean =
+    opensSheet && page.editableRows(noTracks)?.isEmpty() == true
+
+internal fun shouldReloadPlaylists(
+    page: DetailPage,
+    signedIn: Boolean,
+    owned: Boolean?,
+    listed: Boolean,
+    noTracks: String,
+): Boolean = signedIn && !listed && owned != false && page.type == BrowseType.PLAYLIST &&
+    page.library == null && !isLikedPage(page.browseId) && !page.browseId.startsWith("local:") &&
+    page.editableRows(noTracks) != null
 
 internal enum class AddRow { Ready, Adding, Added }
 
