@@ -373,7 +373,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import com.music.bitchord.ui.player.LocalPlayerDock
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.screens.AddSongsSheet
-import com.music.bitchord.ui.screens.supportsSongAdds
+import com.music.bitchord.ui.screens.playlistAction
+import com.music.bitchord.ui.screens.PlaylistAction
 import com.music.bitchord.ui.screens.DetailScreen
 import com.music.bitchord.ui.screens.sortedForDetail
 import com.music.bitchord.ui.screens.ExploreScreen
@@ -3796,25 +3797,31 @@ private fun BitChordApp(
                                 val reordering = reorderTarget?.takeIf { it.browseId == page.browseId }
                                 val ownership by viewModel.playlistOwned.collectAsStateWithLifecycle()
                                 val candidate = playlists.firstOrNull { it.browseId == page.browseId }
-                                val canEdit = signedIn && supportsSongAdds(page.browseId, page.type)
-                                if (canEdit && candidate != null && page.songs !is UiState.Loading &&
-                                    ownership[page.browseId] == null
+                                val action = playlistAction(
+                                    page.browseId, page.type, signedIn, ownership[page.browseId],
+                                    candidate != null, page.library,
+                                )
+                                if (action == PlaylistAction.Disabled && signedIn && candidate != null &&
+                                    page.songs !is UiState.Loading && ownership[page.browseId] == null
                                 ) {
                                     LaunchedEffect(page.browseId, activeAccountId, activeProfileId) {
                                         viewModel.resolvePlaylistOwnership(page.browseId)
                                     }
                                 }
-                                val destination = candidate?.takeIf { canEdit && ownership[page.browseId] == true }
-                                var addingSongs by remember(page.browseId, activeAccountId, activeProfileId, destination != null) {
+                                var addingSongs by remember(page.browseId, activeAccountId, activeProfileId, action) {
                                     mutableStateOf(false)
                                 }
-                                if (destination != null) {
+                                if (action.opensSheet) {
                                     key(page.browseId, activeAccountId, activeProfileId) {
                                         AddSongsSheet(
                                             visible = addingSongs,
                                             existing = (page.songs as? UiState.Success)?.data.orEmpty(),
+                                            ratings = if (action == PlaylistAction.Liked) likeStatuses else emptyMap(),
                                             onAdd = { song, result ->
-                                                viewModel.addToPlaylists(listOf(destination), song, result)
+                                                action.dispatchAdd(
+                                                    like = { viewModel.addToLikedMusic(song, result) },
+                                                    edit = { viewModel.addToPlaylists(listOf(checkNotNull(candidate)), song, result) },
+                                                )
                                             },
                                             onDismiss = { addingSongs = false },
                                         )
@@ -3877,7 +3884,8 @@ private fun BitChordApp(
                                     onArtistClick = { id, name ->
                                         viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
                                     },
-                                    onAddSongs = destination?.let { { addingSongs = true } },
+                                    playlistAction = action,
+                                    onAddSongs = { addingSongs = true },
                                     onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
                                     // Saving is an account action, so it isn't offered to a
                                     // guest at all — same as the like and add-to-playlist rows

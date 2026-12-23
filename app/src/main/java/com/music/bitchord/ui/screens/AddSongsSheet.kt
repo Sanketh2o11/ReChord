@@ -23,32 +23,52 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.LibraryState
+import com.music.bitchord.ui.isLikedPage
 import com.music.bitchord.ui.icons.BitChordIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
-internal enum class PlaylistAction { AddSongs, Library, Disabled }
+enum class PlaylistAction {
+    Local, Disabled, Liked, Library, AddSongs;
 
-internal fun supportsSongAdds(id: String, type: BrowseType) =
-    type == BrowseType.PLAYLIST && !id.startsWith("local:") && id != "LM" && id != "VLLM"
+    val opensSheet get() = this == Liked || this == AddSongs
+
+    internal fun dispatchAdd(like: () -> Unit, edit: () -> Unit) {
+        when (this) {
+            Liked -> like()
+            AddSongs -> edit()
+            else -> error("No add action for $this")
+        }
+    }
+}
 
 internal fun playlistAction(
     id: String,
     type: BrowseType,
     signedIn: Boolean,
-    editable: Boolean,
-    hasLibrary: Boolean,
+    owned: Boolean?,
+    listed: Boolean,
+    library: LibraryState?,
 ): PlaylistAction = when {
+    id.startsWith("local:") -> PlaylistAction.Local
     !signedIn -> PlaylistAction.Disabled
-    editable && supportsSongAdds(id, type) -> PlaylistAction.AddSongs
-    hasLibrary -> PlaylistAction.Library
+    isLikedPage(id) -> PlaylistAction.Liked
+    library != null -> PlaylistAction.Library
+    type == BrowseType.PLAYLIST && owned == true && listed -> PlaylistAction.AddSongs
     else -> PlaylistAction.Disabled
 }
 
 internal enum class AddRow { Ready, Adding, Added }
 
-internal fun addRow(existing: Boolean, pending: AddRow?) =
-    if (existing) AddRow.Added else pending ?: AddRow.Ready
+internal fun addRow(existing: Boolean, pending: AddRow?, rating: LikeStatus? = null) = when {
+    pending == AddRow.Adding -> AddRow.Adding
+    rating == LikeStatus.LIKE -> AddRow.Added
+    rating != null -> AddRow.Ready
+    existing -> AddRow.Added
+    else -> pending ?: AddRow.Ready
+}
 
 internal fun addResult(added: Int, duplicate: Int, failed: Int) =
     if (failed == 0 && (added > 0 || duplicate > 0)) AddRow.Added else AddRow.Ready
@@ -71,6 +91,7 @@ internal fun AddSongsSheet(
     onAdd: (Song, (Int, Int, Int) -> Unit) -> Unit,
     onDismiss: () -> Unit,
     visible: Boolean = true,
+    ratings: Map<String, LikeStatus> = emptyMap(),
     search: suspend (String) -> Result<List<Song>> = ::searchSongs,
 ) {
     // A write can finish after dismissal. Keep it guarded across quick reopens.
@@ -156,14 +177,14 @@ internal fun AddSongsSheet(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            when (addRow(id in ids, pending[id] ?: confirmed[id])) {
+                            when (addRow(id in ids, pending[id] ?: confirmed[id], ratings[id])) {
                                 AddRow.Adding -> CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp))
                                 AddRow.Added -> Icon(
                                     BitChordIcons.Check, stringResource(R.string.song_added_to_playlist),
                                     Modifier.padding(12.dp),
                                 )
                                 AddRow.Ready -> IconButton(onClick = {
-                                    if (addRow(id in ids, pending[id] ?: confirmed[id]) != AddRow.Ready) return@IconButton
+                                    if (addRow(id in ids, pending[id] ?: confirmed[id], ratings[id]) != AddRow.Ready) return@IconButton
                                     pending[id] = AddRow.Adding
                                     if (failure == song) failure = null
                                     onAdd(song) { added, duplicate, failed ->

@@ -1,26 +1,51 @@
 package com.music.bitchord.ui.screens
 
 import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.LibraryState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PlaylistActionsTest {
-    private fun action(id: String = "VLPL1", owned: Boolean = false, library: Boolean = false,
-                       signedIn: Boolean = true, type: BrowseType = BrowseType.PLAYLIST) =
-        playlistAction(id, type, signedIn, owned, library)
-
-    @Test fun ownershipCanArriveLate() {
-        assertEquals(PlaylistAction.Disabled, action())
-        assertEquals(PlaylistAction.AddSongs, action(owned = true))
+    @Test fun headerPriority() {
+        for (owned in listOf(true, false, null)) {
+            for (library in listOf(null, LibraryState("id", false))) {
+                for (type in BrowseType.values()) {
+                    for (id in listOf("VLLM", "LM", "VLPL1")) {
+                        assertEquals(PlaylistAction.Disabled, playlistAction(id, type, false, owned, true, library))
+                    }
+                }
+                for (id in listOf("VLLM", "LM")) {
+                    for (listed in listOf(true, false)) {
+                        assertEquals(PlaylistAction.Liked, playlistAction(id, BrowseType.PLAYLIST, true, owned, listed, library))
+                    }
+                }
+                val fallback = if (library != null) PlaylistAction.Library else PlaylistAction.Disabled
+                assertEquals(fallback, playlistAction("album", BrowseType.ALBUM, true, owned, true, library))
+                assertEquals(PlaylistAction.Local, playlistAction("local:1", BrowseType.PLAYLIST, true, owned, true, library))
+                assertEquals(PlaylistAction.Local, playlistAction("local:1", BrowseType.PLAYLIST, false, owned, false, library))
+                assertEquals(fallback, playlistAction("VLPL1", BrowseType.PLAYLIST, true, owned, false, library))
+                val expected = if (owned == true && library == null) PlaylistAction.AddSongs else fallback
+                assertEquals(expected, playlistAction("VLPL1", BrowseType.PLAYLIST, true, owned, true, library))
+            }
+        }
     }
 
-    @Test fun preserveLibraryAndGuestRules() {
-        assertEquals(PlaylistAction.Library, action(library = true))
-        assertEquals(PlaylistAction.Library, action(owned = true, library = true, type = BrowseType.ALBUM))
-        assertEquals(PlaylistAction.Disabled, action(owned = true, signedIn = false))
-        for (id in listOf("VLLM", "LM", "local:1")) {
-            assertEquals(PlaylistAction.Disabled, action(id, owned = true))
-            assertEquals(PlaylistAction.Library, action(id, owned = true, library = true))
+    @Test fun savedAndUnsavedAlwaysUseLibraryEvenWithWrongOwnership() {
+        for (saved in listOf(true, false)) {
+            for (owned in listOf(true, false)) {
+                assertEquals("saved=$saved", PlaylistAction.Library,
+                    playlistAction("VLPL1", BrowseType.PLAYLIST, true, owned, true, library = LibraryState("PL1", saved)))
+            }
+        }
+    }
+
+    @Test fun addEndpointsAreExclusive() {
+        for (id in listOf("VLLM", "LM", "VLPL1")) {
+            val action = playlistAction(id, BrowseType.PLAYLIST, true, true, true, null)
+            val calls = mutableListOf<String>()
+            action.dispatchAdd({ calls.add("rate") }, { calls.add("edit") })
+            assertEquals(listOf(if (id == "VLPL1") "edit" else "rate"), calls)
         }
     }
 
@@ -31,5 +56,8 @@ class PlaylistActionsTest {
         assertEquals(AddRow.Ready, addResult(0, 0, 0))
         assertEquals(AddRow.Added, addRow(true, null))
         assertEquals(AddRow.Adding, addRow(false, AddRow.Adding))
+        assertEquals(AddRow.Ready, addRow(true, AddRow.Added, LikeStatus.INDIFFERENT))
+        assertEquals(AddRow.Adding, addRow(false, AddRow.Adding, LikeStatus.LIKE))
+        assertEquals(AddRow.Added, addRow(false, null, LikeStatus.LIKE))
     }
 }

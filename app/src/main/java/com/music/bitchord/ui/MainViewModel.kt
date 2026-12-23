@@ -107,7 +107,6 @@ import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.BoundedContextRequests
 import com.music.bitchord.playback.DirectSourceGate
-import com.music.bitchord.playback.contextEntryKey
 import com.music.bitchord.playback.StreamChoice
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.bitchord.data.LocalGroup
@@ -751,28 +750,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * registered, and people tap again.
      */
     fun setLike(videoId: String, status: LikeStatus) {
-        if (!requireSignIn()) return
+        setLike(videoId, status) {}
+    }
+
+    private fun setLike(videoId: String, status: LikeStatus, result: (RatingResult) -> Unit) {
         val previous = likeStatusOf(videoId)
-        if (previous == status) return
-        LikeState.set(videoId, status)
-        com.music.bitchord.connect.LanConnect.announceLike(videoId, status)
-        viewModelScope.launch {
-            YtMusicRepository.rate(videoId, status).fold(
-                onSuccess = {
-                    // Liked Music is now out of date either way.
-                    libraryStale = true
-                    if (status != LikeStatus.LIKE) dropFromLikedLists(videoId)
-                    // Clearing the heart means forgetting the song, not
-                    // demoting it — see [forgetFromLibrary].
-                    val unliked = previous == LikeStatus.LIKE &&
-                        status == LikeStatus.INDIFFERENT
-                    if (unliked) forgetFromLibrary(videoId)
-                },
-                onFailure = {
-                    LikeState.set(videoId, previous)
-                    com.music.bitchord.connect.LanConnect.announceLike(videoId, previous)
-                },
-            )
+        changeRating(
+            signedIn = requireSignIn(),
+            previous = previous,
+            target = status,
+            publish = { rating ->
+                LikeState.set(videoId, rating)
+                com.music.bitchord.connect.LanConnect.announceLike(videoId, rating)
+            },
+            request = { finish ->
+                viewModelScope.launch {
+                    val response = YtMusicRepository.rate(videoId, status)
+                    if (response.isSuccess) {
+                        libraryStale = true
+                        if (status != LikeStatus.LIKE) dropFromLikedLists(videoId)
+                        if (previous == LikeStatus.LIKE && status == LikeStatus.INDIFFERENT) {
+                            forgetFromLibrary(videoId)
+                        }
+                    }
+                    finish(response.isSuccess)
+                }
+            },
+            result = result,
+        )
+    }
+
+    fun addToLikedMusic(song: Song, onResult: (Int, Int, Int) -> Unit) {
+        val identity = listenerKey()
+        setLike(song.videoId, LikeStatus.LIKE) { result ->
+            when {
+                identity != listenerKey() || result == RatingResult.Failed -> onResult(0, 0, 1)
+                result == RatingResult.Unchanged -> onResult(0, 1, 0)
+                else -> {
+                    // Only a direct add from this sheet changes the head of the open list.
+                    if (LikeState.overrides.value[song.videoId] == LikeStatus.LIKE) {
+                        _detailStack.value = _detailStack.value.map { it.prependLiked(song) }
+                    }
+                    onResult(1, 0, 0)
+                }
+            }
         }
     }
 
@@ -824,7 +845,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _detailStack.value = _detailStack.value.map { page ->
             val songs = (page.songs as? UiState.Success)?.data
-            if (page.browseId != YtMusicRepository.LIKED_MUSIC || songs == null) {
+            if (!isLikedPage(page.browseId) || songs == null) {
                 page
             } else {
                 page.copy(songs = UiState.Success(songs.filterNot { it.videoId == videoId }))
@@ -1109,6 +1130,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val outcomes = playlists.map { playlist ->
                 val id = playlist.browseId
+                if (isLikedPage(id)) return@map PlaylistAdds(0, 0, songs.size)
                 val page = _detailStack.value.firstOrNull { it.browseId == id }
                 val partial = page?.continuation != null
                 addMissingSongs(
@@ -2975,7 +2997,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             browseId.startsWith(OfflinePlaylists.PREFIX) -> BrowseType.PLAYLIST
             browseId.startsWith("UC") -> BrowseType.ARTIST
             browseId.startsWith("MPREb") || browseId.startsWith("VLOLAK") || browseId.startsWith("OLAK") -> BrowseType.ALBUM
-            browseId.startsWith("VL") || browseId.startsWith("PL") -> BrowseType.PLAYLIST
+            browseId == "LM" || browseId.startsWith("VL") || browseId.startsWith("PL") -> BrowseType.PLAYLIST
             else -> fallback
         }
     }
@@ -3467,7 +3489,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // making a ready first screen feel as if it were still loading.
             delay(150)
             var next: String? = token
-            while (next != null) {
+            val visited = mutableSetOf<String>()
+            while (next != null && visited.add(next)) {
                 val token = next
                 // One dropped request used to end the walk for good, leaving a
                 // long playlist cut short on screen and in its menu (#1178).
@@ -3488,9 +3511,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val updated = stack.map { current ->
                     if (current.browseId != browseId) return@map current
                     val existing = (current.songs as? UiState.Success)?.data ?: return@map current
-                    val known = existing.mapTo(HashSet()) { it.contextEntryKey() }
-                    val added = fetched.songs
-                        .filter { known.add(it.contextEntryKey()) }
+                    val added = newPageSongs(browseId, existing, fetched.songs)
                         .withArtwork(artworkFallback)
                     val knownVideoIds = (existing + added).mapTo(HashSet()) { it.videoId }
                     // Suggestions can arrive on a later page than the real
@@ -3501,7 +3522,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val addedSuggested = fetched.suggested
                         .filter { it.videoId !in knownVideoIds && knownSuggested.add(it.videoId) }
                         .withArtwork(artworkFallback)
-                    if (added.isEmpty() && addedSuggested.isEmpty()) return@map current
+                    // The only song on this page may already be at the head.
+                    val likedProgress = isLikedPage(browseId) && fetched.songs.isNotEmpty() &&
+                        fetched.continuation != token
+                    if (added.isEmpty() && addedSuggested.isEmpty() && !likedProgress) return@map current
                     progressed = true
                     current.copy(
                         songs = UiState.Success(existing + added),
@@ -3536,25 +3560,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (index < 0) return
         val page = stack[index]
         if (page.type != BrowseType.ALBUM && page.type != BrowseType.PLAYLIST) return
+        val existing = (page.songs as? UiState.Success)?.data ?: return
+        val added = newPageSongs(browseId, existing, snapshot.songs)
+            .withArtwork(page.thumbnailUrl)
+        // Never move the page's token backwards: a page whose own fill-in is
+        // ahead of the service would otherwise hand a later tap a token for
+        // songs it already has, which the registry rejects as a duplicate page.
+        val continuation = if (snapshotCaughtUp(browseId, existing, snapshot.songs)) {
+            snapshot.continuationToken
+        } else page.continuation
+        val resumeToken = if (isLikedPage(browseId)) continuation else snapshot.continuationToken
         // Exactly one loader walks the continuation. While the service owns
         // it the page's own fill-in stops; when the service gives up (or never
         // took it — a party, a Cast race) the page resumes from the newest token.
         if (snapshot.serviceOwned) {
             if (snapshot.continuationToken != null) fillInJobs.remove(browseId)?.cancel()
-        } else if (snapshot.released && snapshot.continuationToken != null &&
+        } else if (snapshot.released && resumeToken != null &&
             fillInJobs[browseId]?.isActive != true
         ) {
-            fillIn(browseId, snapshot.continuationToken, page.thumbnailUrl)
+            fillIn(browseId, resumeToken, page.thumbnailUrl)
         }
-        val existing = (page.songs as? UiState.Success)?.data ?: return
-        val known = existing.mapTo(HashSet()) { it.contextEntryKey() }
-        val added = snapshot.songs
-            .filter { known.add(it.contextEntryKey()) }
-            .withArtwork(page.thumbnailUrl)
-        // Never move the page's token backwards: a page whose own fill-in is
-        // ahead of the service would otherwise hand a later tap a token for
-        // songs it already has, which the registry rejects as a duplicate page.
-        val continuation = if (snapshot.songs.size >= existing.size) snapshot.continuationToken else page.continuation
         if (added.isEmpty() && page.continuation == continuation) return
         _detailStack.value = stack.toMutableList().also {
             it[index] = page.copy(

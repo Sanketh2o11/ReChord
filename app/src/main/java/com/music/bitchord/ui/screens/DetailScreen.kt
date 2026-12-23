@@ -338,6 +338,7 @@ fun DetailScreen(
      * wouldn't just be refused.
      */
     onToggleLibrary: (() -> Unit)? = null,
+    playlistAction: PlaylistAction = PlaylistAction.Disabled,
     onAddSongs: (() -> Unit)? = null,
     /**
      * Subscribes to this artist's channel, or unsubscribes —
@@ -610,6 +611,7 @@ fun DetailScreen(
                         // A folder's credit says where its tracks live, not who made them.
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
+                        action = playlistAction,
                         onAddSongs = onAddSongs,
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
                     )
@@ -940,6 +942,7 @@ private fun ReleaseHeader(
     onShuffle: () -> Unit,
     onArtistClick: ((String, String) -> Unit)?,
     onToggleLibrary: (() -> Unit)?,
+    action: PlaylistAction,
     onAddSongs: (() -> Unit)?,
     /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
     onDownloadAll: (() -> Unit)? = null,
@@ -1108,12 +1111,8 @@ private fun ReleaseHeader(
             )
         }
 
-        val action = playlistAction(
-            page.browseId, page.type, signedIn = onToggleLibrary != null,
-            editable = onAddSongs != null, hasLibrary = page.library != null,
-        )
         val library = page.library
-        if (songs.isEmpty() && action == PlaylistAction.AddSongs && page.songs !is UiState.Loading) {
+        if (songs.isEmpty() && action.opensSheet && page.songs !is UiState.Loading) {
             Spacer(Modifier.height(18.dp))
             ActionPill(
                 icon = BitChordIcons.Plus,
@@ -1133,7 +1132,7 @@ private fun ReleaseHeader(
                 horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (page.browseId.startsWith("local:")) {
+                if (action == PlaylistAction.Local) {
                     // Already on this device — a folder, a download, a local
                     // playlist — so there is no library to add it to, and a
                     // greyed-out plus would only promise one. Apple Music's
@@ -1181,7 +1180,7 @@ private fun ReleaseHeader(
                     size = RELEASE_SIDE_BUTTON,
                     modifier = Modifier.weight(1f),
                 )
-                if (action == PlaylistAction.AddSongs) {
+                if (action.opensSheet) {
                     CircleIconButton(
                         icon = BitChordIcons.Plus,
                         contentDescription = stringResource(R.string.add_songs),
