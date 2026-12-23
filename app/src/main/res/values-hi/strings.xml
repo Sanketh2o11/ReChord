@@ -42,6 +42,9 @@
     <string name="retry">फिर कोशिश करें</string>
     <string name="shuffle">शफ़ल</string>
     <string name="more">और</string>
+    <string name="add_songs">गाने जोड़ें</string>
+    <string name="playlist_song_failed">%1$s नहीं जोड़ा जा सका। फिर से कोशिश करें।</string>
+    <string name="playlist_search_failed">गाने नहीं खोजे जा सके।</string>
     <string name="add_to_playlist">प्लेलिस्ट में जोड़ें</string>
     <string name="add_to_library">लाइब्रेरी में जोड़ें</string>
     <string name="remove_from_library">लाइब्रेरी से हटाएं</string>

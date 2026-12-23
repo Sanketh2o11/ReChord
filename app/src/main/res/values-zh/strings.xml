@@ -41,6 +41,9 @@
     <string name="retry">重试</string>
     <string name="shuffle">随机播放</string>
     <string name="more">更多</string>
+    <string name="add_songs">添加歌曲</string>
+    <string name="playlist_song_failed">无法添加“%1$s”。请重试。</string>
+    <string name="playlist_search_failed">无法搜索歌曲。</string>
     <string name="add_to_playlist">添加到播放列表</string>
     <string name="add_to_library">添加到资料库</string>
     <string name="remove_from_library">从资料库中移除</string>

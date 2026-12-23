@@ -41,6 +41,9 @@
     <string name="retry">Coba lagi</string>
     <string name="shuffle">Acak</string>
     <string name="more">Lainnya</string>
+    <string name="add_songs">Tambahkan lagu</string>
+    <string name="playlist_song_failed">Gagal menambahkan %1$s. Coba lagi.</string>
+    <string name="playlist_search_failed">Gagal mencari lagu.</string>
     <string name="add_to_playlist">Tambahkan ke playlist</string>
     <string name="add_to_library">Tambahkan ke perpustakaan</string>
     <string name="remove_from_library">Hapus dari perpustakaan</string>

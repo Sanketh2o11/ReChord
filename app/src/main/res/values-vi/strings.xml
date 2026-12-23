@@ -42,6 +42,9 @@
     <string name="retry">Thử lại</string>
     <string name="shuffle">Trộn bài</string>
     <string name="more">Thêm</string>
+    <string name="add_songs">Thêm bài hát</string>
+    <string name="playlist_song_failed">Không thể thêm %1$s. Hãy thử lại.</string>
+    <string name="playlist_search_failed">Không thể tìm kiếm bài hát.</string>
     <string name="add_to_playlist">Thêm vào danh sách phát</string>
     <string name="add_to_library">Thêm vào thư viện</string>
     <string name="remove_from_library">Xóa khỏi thư viện</string>

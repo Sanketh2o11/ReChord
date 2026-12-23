@@ -56,6 +56,9 @@
     <string name="auto_empty_offline_subtitle">Scarica brani sul telefono per ascoltarli qui</string>
     <string name="auto_unavailable_title">Contenuto non disponibile</string>
     <string name="auto_unavailable_subtitle">Riapri la cartella e riprova</string>
+    <string name="add_songs">Aggiungi brani</string>
+    <string name="playlist_song_failed">Impossibile aggiungere %1$s. Riprova.</string>
+    <string name="playlist_search_failed">Impossibile cercare i brani.</string>
     <string name="add_to_playlist">Aggiungi alla playlist</string>
     <string name="add_to_library">Aggiungi alla libreria</string>
     <string name="remove_from_library">Rimuovi dalla libreria</string>

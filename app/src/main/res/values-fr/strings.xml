@@ -43,6 +43,9 @@
     <string name="retry">Réessayer</string>
     <string name="shuffle">Aléatoire</string>
     <string name="more">Plus</string>
+    <string name="add_songs">Ajouter des titres</string>
+    <string name="playlist_song_failed">Impossible d’ajouter %1$s. Réessayez.</string>
+    <string name="playlist_search_failed">Impossible de rechercher des titres.</string>
     <string name="add_to_playlist">Ajouter à la playlist</string>
     <string name="add_to_library">Ajouter à la bibliothèque</string>
     <string name="remove_from_library">Retirer de la bibliothèque</string>
