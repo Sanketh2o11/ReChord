@@ -967,19 +967,32 @@ object YtMusicRepository {
      * so collecting the full bounded set before publishing is preferable to a
      * shelf that looks complete and silently is not.
      */
-    private suspend fun itemsPaged(browseId: String, params: String? = null): List<ShelfItem> {
+    private suspend fun itemsPaged(browseId: String, params: String? = null): List<ShelfItem> =
+        itemsPaged(Innertube.browse(browseId, params), null, Innertube::browseContinuation)
+
+    private suspend fun itemsPaged(
+        first: JsonElement,
+        onPartial: ((List<ShelfItem>) -> Unit)?,
+        next: suspend (String) -> JsonElement,
+    ): List<ShelfItem> {
         val out = LinkedHashMap<String, ShelfItem>()
-        var response = Innertube.browse(browseId, params)
+        var parsed = InnertubeParser.parseLibraryItemPage(first)
         var page = 1
         while (true) {
-            val parsed = InnertubeParser.parseLibraryItemPage(response)
             parsed.items.forEach { item ->
                 val key = item.browseId ?: item.videoId ?: "${item.title}\n${item.subtitle}"
                 out.putIfAbsent(key, item)
             }
             val token = parsed.continuation ?: break
             if (page++ >= MAX_PAGES) break
-            response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
+            onPartial?.invoke(out.values.toList())
+            parsed = try {
+                InnertubeParser.parseLibraryItemPage(next(token))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                break
+            }
         }
         return out.values.toList()
     }
@@ -1080,8 +1093,15 @@ object YtMusicRepository {
     /**
      * All playlists in user library (including Liked Music and saved playlists).
      */
-    suspend fun libraryPlaylists(): Result<List<ShelfItem>> = call("libraryPlaylists") {
-        InnertubeParser.parseLibraryItems(Innertube.browse(LIBRARY_PLAYLISTS))
+    suspend fun libraryPlaylists(onPartial: ((List<ShelfItem>) -> Unit)? = null): Result<List<ShelfItem>> =
+        libraryPlaylists(onPartial, { Innertube.browse(LIBRARY_PLAYLISTS) }, Innertube::browseContinuation)
+
+    internal suspend fun libraryPlaylists(
+        onPartial: ((List<ShelfItem>) -> Unit)?,
+        first: suspend () -> JsonElement,
+        next: suspend (String) -> JsonElement,
+    ): Result<List<ShelfItem>> = call("libraryPlaylists") {
+        itemsPaged(first(), onPartial, next)
     }
 
     /** Creates a playlist, optionally seeded with [videoIds]; returns its id. */

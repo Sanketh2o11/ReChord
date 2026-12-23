@@ -580,24 +580,10 @@ class PlaybackService : MediaLibraryService() {
         }
         val page = try {
             withTimeoutOrNull(4000L) {
-                val liked = YtMusicRepository.browseSongs(YtMusicRepository.LIKED_MUSIC)
-                liked.getOrNull()?.takeIf { it.songs.isNotEmpty() }
-                    ?: YtMusicRepository.browseSongs("LM").getOrNull()?.takeIf { it.songs.isNotEmpty() }
-                    ?: run {
-                        val libPlaylists = YtMusicRepository.libraryPlaylists().getOrNull()
-                        val likedCard = libPlaylists?.firstOrNull {
-                            it.browseId == "VLLM" || it.title.contains("liked", ignoreCase = true)
-                        }
-                        val likedBrowseId = likedCard?.browseId
-                        if (likedBrowseId != null) {
-                            YtMusicRepository.browseSongs(likedBrowseId).getOrNull()?.takeIf { it.songs.isNotEmpty() }
-                        } else null
-                    }
-                    ?: YtMusicRepository.browseSongs("FEmusic_liked_videos").getOrNull()?.takeIf { it.songs.isNotEmpty() }
-                    // Every route came back empty. If the main one failed outright that is
-                    // "couldn't load" (null), not "no liked songs".
-                    ?: if (liked.isFailure) null else YtMusicRepository.SongPage(emptyList(), null)
+                autoLikedPage(YtMusicRepository::browseSongs)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
@@ -609,7 +595,7 @@ class PlaybackService : MediaLibraryService() {
             cachedLiked = SystemClock.elapsedRealtime() to songs
             cachedLikedCookie = cookie
             songs.forEach { songCache[it.videoId] = it }
-            LikeState.seedLiked(songs.mapTo(HashSet()) { it.videoId })
+            page.seedAutoLikes(LikeState::seedLiked)
         }
         songs
     }
@@ -643,10 +629,10 @@ class PlaybackService : MediaLibraryService() {
     private val playlistsMutex = Mutex()
     private val PLAYLISTS_CACHE_TTL_MS = 60_000L
 
-    /** Null when the fetch failed or timed out, as with [cachedRecentsSongs]. */
-    private suspend fun fetchPlaylistCards(): List<ShelfItem>? = try {
-        withTimeoutOrNull(3_000L) {
-            YtMusicRepository.libraryPlaylists().getOrNull()
+    /** Null only if no page loaded before failure or timeout. */
+    private suspend fun fetchPlaylistCards(): List<ShelfItem>? =
+        autoPlaylistCards { onPartial ->
+            YtMusicRepository.libraryPlaylists(onPartial).getOrNull()
                 ?: YtMusicRepository.userPlaylists().getOrNull()?.map {
                     ShelfItem(
                         title = it.title,
@@ -657,9 +643,6 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
         }
-    } catch (_: Exception) {
-        null
-    }
 
     private suspend fun cachedPlaylistCards(): List<ShelfItem>? = playlistsMutex.withLock {
         val cookie = com.music.bitchord.data.innertube.Innertube.identity
@@ -12684,3 +12667,32 @@ internal fun isControllerAllowed(
     automotive ||
     autoCompanion ||
     packageName in TRUSTED_CONTROLLER_PACKAGES
+
+// Keep completed pages outside the timeout. Parent cancellation still propagates.
+internal suspend fun autoPlaylistCards(
+    load: suspend ((List<ShelfItem>) -> Unit) -> List<ShelfItem>?,
+): List<ShelfItem>? {
+    var partial: List<ShelfItem>? = null
+    return try {
+        withTimeoutOrNull(3_000L) { load { partial = it } } ?: partial
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        partial
+    }
+}
+
+// Both Liked card IDs are tried directly. A library title cannot establish membership.
+internal suspend fun autoLikedPage(
+    browse: suspend (String) -> Result<YtMusicRepository.SongPage>,
+): YtMusicRepository.SongPage? {
+    val liked = browse(YtMusicRepository.LIKED_MUSIC)
+    return liked.getOrNull()?.takeIf { it.songs.isNotEmpty() }
+        ?: browse("LM").getOrNull()?.takeIf { it.songs.isNotEmpty() }
+        ?: browse("FEmusic_liked_videos").getOrNull()?.takeIf { it.songs.isNotEmpty() }
+        ?: if (liked.isFailure) null else YtMusicRepository.SongPage(emptyList(), null)
+}
+
+internal fun YtMusicRepository.SongPage.seedAutoLikes(seed: (Set<String>) -> Unit) {
+    if (songs.isNotEmpty()) seed(songs.mapTo(HashSet()) { it.videoId })
+}
