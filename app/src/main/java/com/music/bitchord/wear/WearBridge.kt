@@ -1221,8 +1221,6 @@ internal class WatchSpeaker(
         onChanged()
     }
 
-    private val main = Handler(Looper.getMainLooper())
-
     private companion object {
         /** Tracks held on the watch past the playing one. */
         const val AHEAD = 2
