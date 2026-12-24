@@ -1016,6 +1016,7 @@ object LanConnect {
         pcSpeaker = speaker?.active == true,
         casting = CastController.state.value.casting,
         watch = WearBridge.watchOutput.value.active,
+        castReady = CastController.speaking,
     )
 
     private fun outputVolume(output: ConnectOutput): Float = when (output.volumeOf) {

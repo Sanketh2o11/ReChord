@@ -22,7 +22,7 @@ internal fun connectOutput(
     castReady: Boolean = true,
 ): ConnectOutput = when {
     pcSpeaker -> ConnectOutput.PC
-    casting -> ConnectOutput.CAST
+    casting && castReady -> ConnectOutput.CAST
     watch -> ConnectOutput.WATCH
     else -> ConnectOutput.PHONE
 }

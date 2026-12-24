@@ -67,6 +67,9 @@ object CastController {
     /** The session whose volume is being followed, so it can be let go of. */
     private var watched: CastSession? = null
 
+    /** The receiver was set up and has the music; a session alone ([State.casting]) may not. */
+    val speaking: Boolean get() = playback?.active == true
+
     private val volumeListener = object : Cast.Listener() {
         override fun onVolumeChanged() {
             watched?.let(::readVolume)
