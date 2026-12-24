@@ -31,6 +31,8 @@ import com.music.bitchord.ui.screens.SourceEditorAlert
 import com.music.bitchord.ui.screens.SourcesScreen
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -43,7 +45,11 @@ import org.junit.Test
 
 /** Run on a clean dev emulator. Only dev permits the loopback HTTP fixture. */
 class AddonTransitionsTest {
-    @get:Rule val ui = createComposeRule()
+    // The default test dispatcher resumes a coroutine on whichever thread finished its work, so code
+    // after withContext(Dispatchers.IO) ran on an IO thread beside the main thread's composition.
+    // This one queues it for the main thread, as the app's own UI dispatcher does.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @get:Rule val ui = createComposeRule(StandardTestDispatcher())
     private val server = MockWebServer()
     private var cleanStart = false
     private val savesOffMain = mutableListOf<String>()
