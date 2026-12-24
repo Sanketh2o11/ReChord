@@ -158,8 +158,16 @@ jobs:
           done
           adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$pkg"
           adb logcat -c
+          # Written as it happens, so it survives the emulator going away.
+          adb logcat -v time > logcat.txt 2>&1 &
           if ! timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pandroid.enableAdditionalTestOutput=true -Pbitchord.bundleWear=false --max-workers=2; then
-            adb logcat -d -s AutoQueueChurn ExoPlayerImplInternal AudioManager MediaSessionService AndroidRuntime | tail -250
+            grep -E 'AutoQueueChurn|ExoPlayerImplInternal|AudioManager|MediaSessionService|AndroidRuntime' logcat.txt | tail -250 || true
+            tail -60 logcat.txt
+            timeout 20 adb devices || true
+            pgrep -af 'qemu|emulator' | cut -c1-200 || true
+            tail -30 emulator.log
+            free -m
+            sudo dmesg | tail -30
             exit 1
           fi
           test "$visible" = true
@@ -181,6 +189,7 @@ jobs:
             launch-*.png
             screen-*.xml
             emulator.log
+            logcat.txt
             verified-phone/
   backend:
     runs-on: ubuntu-latest
