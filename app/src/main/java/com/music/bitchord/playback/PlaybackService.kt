@@ -2262,6 +2262,7 @@ class PlaybackService : MediaLibraryService() {
                 DefaultDataSource.Factory(this, resolvingFactory(reopenManifests = false)),
             ),
             mediaIdProvider = { smartBufferFor },
+            renditionKeyProvider = { smartBufferUri },
         )
         AudioCache.setUpstream(defaultDataSourceFactory)
         // DsdExtractorsFactory: the stock extractors plus DSF/DFF, which Media3
@@ -2271,6 +2272,7 @@ class PlaybackService : MediaLibraryService() {
                 DefaultDataSource.Factory(this, resolvingFactory(reopenManifests = true)),
             ),
             mediaIdProvider = { smartBufferFor },
+            renditionKeyProvider = { smartBufferUri },
         )
         mediaSourceFactory = DefaultMediaSourceFactory(
             MusicOnlyPlayback.holdingFactory(AudioCache.playbackFactory(playbackDataSourceFactory)),
@@ -5287,7 +5289,7 @@ class PlaybackService : MediaLibraryService() {
                     "manifest stream for $mediaId: segments will be cached on first read",
                     about = mediaId,
                 )
-                SmartTrackBuffer.markManifestTracked(mediaId)
+                SmartTrackBuffer.markManifestTracked(mediaId, smartBufferUri, stream)
                 manifestTracked += mediaId
                 return@launch
             }
