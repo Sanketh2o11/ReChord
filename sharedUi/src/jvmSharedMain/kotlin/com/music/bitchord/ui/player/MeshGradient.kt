@@ -3,6 +3,7 @@ package com.music.bitchord.ui.player
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -45,6 +46,7 @@ import coil3.PlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -168,20 +170,7 @@ internal fun MeshGradientBackground(
         when {
             !animated || reduceAnimation -> phase.snapTo(0f)
             paused || mix != null || settled -> Unit
-            // A full turn at a time, restarted rather than looped with an
-            // infinite spec: the blobs' speeds are irrational multiples of each
-            // other, so the pattern never repeats, and a linear phase keeps the
-            // orbit even instead of easing to a halt each lap.
-            continuous -> while (isActive) {
-                phase.animateTo(
-                    targetValue = phase.value + (2 * PI).toFloat(),
-                    animationSpec = tween(driftMillis * 4, easing = LinearEasing),
-                )
-            }
-            else -> phase.animateTo(
-                targetValue = phase.value + DRIFT_RADIANS,
-                animationSpec = tween(driftMillis, easing = FastOutSlowInEasing),
-            )
+            else -> driftMeshPhase(phase, continuous, driftMillis)
         }
     }
 
@@ -265,6 +254,27 @@ internal fun MeshGradientBackground(
     }
 }
 
+/** Moves the blobs on from wherever [phase] stands. */
+internal suspend fun driftMeshPhase(phase: Animatable<Float, AnimationVector1D>, continuous: Boolean, driftMillis: Int) {
+    // A full turn at a time, restarted rather than looped with an infinite
+    // spec: the blobs' speeds are irrational multiples of each other, so the
+    // pattern never repeats, and a linear phase keeps the orbit even instead of
+    // easing to a halt each lap.
+    if (continuous) {
+        while (currentCoroutineContext().isActive) {
+            phase.animateTo(
+                targetValue = phase.value + (2 * PI).toFloat(),
+                animationSpec = tween(driftMillis * 4, easing = LinearEasing),
+            )
+        }
+    } else {
+        phase.animateTo(
+            targetValue = phase.value + DRIFT_RADIANS,
+            animationSpec = tween(driftMillis, easing = FastOutSlowInEasing),
+        )
+    }
+}
+
 private class LastLegacyAmbientColors(var colors: LegacyAmbientColors? = null)
 private class LegacyAmbientColors(val slots: List<Color>, val base: Color)
 
@@ -323,10 +333,7 @@ fun cyclingMeshPalette(
     var step by remember { mutableIntStateOf(0) }
     LaunchedEffect(reduceAnimation, stepMillis, running) {
         if (reduceAnimation || !running) return@LaunchedEffect
-        while (isActive) {
-            delay(stepMillis.toLong())
-            step++
-        }
+        cycleMeshSteps(stepMillis) { step++ }
     }
     return palettes[step % palettes.size]
 }
@@ -491,4 +498,12 @@ private fun Color.dimmed(): Color {
     ColorUtils.colorToHSL(toArgb(), hsl)
     hsl[2] = 0.12f
     return Color(ColorUtils.HSLToColor(hsl))
+}
+
+/** Calls [onStep] each time a palette has had its [stepMillis]. */
+internal suspend fun cycleMeshSteps(stepMillis: Int, onStep: () -> Unit) {
+    while (currentCoroutineContext().isActive) {
+        delay(stepMillis.toLong())
+        onStep()
+    }
 }
