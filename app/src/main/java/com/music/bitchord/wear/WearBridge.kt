@@ -40,6 +40,7 @@ import com.music.bitchord.playback.ACTION_TOGGLE_SHUFFLE
 import com.music.bitchord.playback.CarArtwork
 import com.music.bitchord.playback.PlaybackService
 import com.music.bitchord.playback.cast.LoadLimit
+import com.music.bitchord.playback.cast.followsSpeaker
 import com.music.bitchord.ui.player.artworkMeshColors
 import com.music.bitchord.widget.MediaWidgetSnapshot
 import android.net.Uri
@@ -1088,12 +1089,10 @@ internal class WatchSpeaker(
         if (queueRestoreCompleted) sendAhead()
 
         val player = localPlayer()
-        if (player != null && s.mediaId.isNotEmpty() && player.currentMediaItem?.mediaId != s.mediaId) {
+        if (player != null && followsSpeaker(loading, s.mediaId, player.currentMediaItem?.mediaId)) {
             // The watch moved on by itself: the phone's queue follows.
-            if (!loading) {
-                requestedPositionMs = s.positionMs
-                limit.movedTo(s.mediaId, s.state, ::giveUp)
-            }
+            requestedPositionMs = s.positionMs
+            limit.movedTo(s.mediaId, s.state, ::giveUp)
             indexOf(player, s.mediaId)?.let { player.seekTo(it, 0L) }
         }
         if (!loading && s.state == Player.STATE_ENDED) onWatchFinished()
