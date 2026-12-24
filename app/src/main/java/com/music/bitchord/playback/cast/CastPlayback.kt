@@ -150,9 +150,16 @@ class CastPlayback(
             }
         }
 
+    /** No media on the receiver: nothing loaded yet, stopped, failed, or played out. */
+    private val receiverIdle: Boolean
+        get() = client?.mediaStatus?.let { it.playerState == MediaStatus.PLAYER_STATE_IDLE } ?: true
+
     override val positionMs: Long
         get() {
-            val live = client?.takeIf { !loading && queueRestoreExpectedMediaId == null }?.approximateStreamPosition
+            // Emptied by a failed load, its clock reads 0: the place asked for is still the place.
+            val live = client?.takeIf {
+                !loading && queueRestoreExpectedMediaId == null && (finished || !receiverIdle)
+            }?.approximateStreamPosition
             val asked = requestedPositionMs
             // A seek is asked of the receiver and answered a moment later; in
             // between, its own clock still reads the old place and the bar would
@@ -174,6 +181,11 @@ class CastPlayback(
 
     override fun play() {
         if (!active) return
+        if (playReloads(loading || queueRestoreExpectedMediaId != null, receiverIdle)) {
+            val at = if (finished) 0L else requestedPositionMs
+            restoreQueueCurrent(localPlayer()?.currentMediaItem, at, playWhenReady = true)
+            return
+        }
         wantsPlay = true
         finished = false
         client?.play()
