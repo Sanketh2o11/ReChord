@@ -84,6 +84,17 @@ class ReceiverHandoffTest {
         assertEquals(emptyList<String>(), receiver.calls)
     }
 
+    /** A session that could not be set up, or is ending, never brings the receiver. */
+    @Test
+    fun aChosenReceiverThatIsNotThereDoesNotKeepThePcsSong() = onMain {
+        casting = true
+
+        assertFalse(load(playing = true))
+
+        assertEquals("qaPhone0001", player.currentMediaItem?.mediaId)
+        assertNull(receiver.arrival)
+    }
+
     @Test
     fun thePcStartsWhereTheReceiverWasNotWhereThePhoneWasPaused() = onMain {
         player.setMediaItems(listOf(item("qaTrack0001"), item("qaTrack0002")), 0, 7_000L)
