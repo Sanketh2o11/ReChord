@@ -172,7 +172,7 @@ class CastPlayback(
         }
 
     override val durationMs: Long
-        get() = client?.streamDuration?.takeIf { it > 0 } ?: C.TIME_UNSET
+        get() = client?.takeIf { !leftover.held }?.streamDuration?.takeIf { it > 0 } ?: C.TIME_UNSET
 
     /** The receiver's own volume as the whole number 0..100 a [Player] device expects. */
     override val deviceVolume: Int get() = (CastController.volume.value * 100f).roundToInt()
@@ -320,7 +320,8 @@ class CastPlayback(
     fun onSessionEnded(error: Int) {
         if (!active) return
         // A queue load the receiver never took up: its end place is the old song's.
-        val unplayed = leftover.held ||
+        val failedEarlier = leftover.missed
+        val unplayed = failedEarlier ||
             queueRestoreExpectedMediaId?.let { it.isNotEmpty() && it != endMediaId } == true
         val resume = resumeHereOnEnd && if (unplayed) wantsPlay else endWasPlaying
         resumeHereOnEnd = false
@@ -334,7 +335,8 @@ class CastPlayback(
             if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare()
             if (resume) player.play()
         }
-        if (unplayed && !resume) say(R.string.cast_connect_failed)
+        // A load that failed said so then.
+        if (unplayed && !resume && !failedEarlier) say(R.string.cast_connect_failed)
         Log.i(TAG, "session ended: error=$error resumeHere=$resume")
         sink?.onRemoteRouteChanged()
         sink?.onRemotePlaybackChanged()
