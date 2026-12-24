@@ -5,7 +5,10 @@ internal class LeftoverSong {
     var held = false
         private set
 
-    fun loadFailed() {
+    /** The load has not shown up on the receiver. */
+    val missed: Boolean get() = held
+
+    fun loadFailed(receiverIds: Set<String>, idle: Boolean) {
         held = true
     }
 

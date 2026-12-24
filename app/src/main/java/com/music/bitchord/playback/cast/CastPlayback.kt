@@ -501,7 +501,10 @@ class CastPlayback(
     private fun stopExpectedLoad(remote: RemoteMediaClient) {
         if (queueRestoreExpectedMediaId == null) return
         dropExpectation()
-        leftover.loadFailed()
+        val status = remote.mediaStatus
+        val receiverIds = status?.queueItems.orEmpty().mapNotNull { it.mediaId() }.toSet() +
+            listOfNotNull(remoteMediaId())
+        leftover.loadFailed(receiverIds, status == null || status.playerState == MediaStatus.PLAYER_STATE_IDLE)
         remote.stop()
     }
 
