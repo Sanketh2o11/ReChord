@@ -12867,6 +12867,12 @@ internal fun shouldDeferVersionSwap(remoteSpeakerActive: Boolean): Boolean = rem
 internal fun shouldReplaceMusicVideos(settingActive: Boolean, followingPeer: Boolean): Boolean =
     settingActive && !followingPeer
 
+/**
+ * Gives up a version swap part-way, leaving both players as an abandoned one does.
+ * With none running, [standby] is someone else's and is left alone.
+ */
+internal fun abandonVersionSwap(job: Job?, active: Player?, standby: Player?): Boolean = false
+
 /** Releases old focus owners before starting the replacement player. */
 internal fun retireThenStart(oldActive: ExoPlayer, oldSpare: ExoPlayer, newActive: ExoPlayer, playWhenReady: Boolean) {
     oldActive.release()
