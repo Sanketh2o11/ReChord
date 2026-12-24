@@ -45,6 +45,7 @@ import coil3.SingletonImageLoader
 import coil3.PlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import com.music.bitchord.ui.components.withSystemMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -256,22 +257,25 @@ internal fun MeshGradientBackground(
 
 /** Moves the blobs on from wherever [phase] stands. */
 internal suspend fun driftMeshPhase(phase: Animatable<Float, AnimationVector1D>, continuous: Boolean, driftMillis: Int) {
-    // A full turn at a time, restarted rather than looped with an infinite
-    // spec: the blobs' speeds are irrational multiples of each other, so the
-    // pattern never repeats, and a linear phase keeps the orbit even instead of
-    // easing to a halt each lap.
-    if (continuous) {
-        while (currentCoroutineContext().isActive) {
+    withSystemMotion { moving ->
+        if (!moving) return@withSystemMotion
+        // A full turn at a time, restarted rather than looped with an infinite
+        // spec: the blobs' speeds are irrational multiples of each other, so the
+        // pattern never repeats, and a linear phase keeps the orbit even instead of
+        // easing to a halt each lap.
+        if (continuous) {
+            while (currentCoroutineContext().isActive) {
+                phase.animateTo(
+                    targetValue = phase.value + (2 * PI).toFloat(),
+                    animationSpec = tween(driftMillis * 4, easing = LinearEasing),
+                )
+            }
+        } else {
             phase.animateTo(
-                targetValue = phase.value + (2 * PI).toFloat(),
-                animationSpec = tween(driftMillis * 4, easing = LinearEasing),
+                targetValue = phase.value + DRIFT_RADIANS,
+                animationSpec = tween(driftMillis, easing = FastOutSlowInEasing),
             )
         }
-    } else {
-        phase.animateTo(
-            targetValue = phase.value + DRIFT_RADIANS,
-            animationSpec = tween(driftMillis, easing = FastOutSlowInEasing),
-        )
     }
 }
 
@@ -502,8 +506,10 @@ private fun Color.dimmed(): Color {
 
 /** Calls [onStep] each time a palette has had its [stepMillis]. */
 internal suspend fun cycleMeshSteps(stepMillis: Int, onStep: () -> Unit) {
-    while (currentCoroutineContext().isActive) {
-        delay(stepMillis.toLong())
-        onStep()
+    withSystemMotion { moving ->
+        while (moving && isActive) {
+            delay(stepMillis.toLong())
+            onStep()
+        }
     }
 }

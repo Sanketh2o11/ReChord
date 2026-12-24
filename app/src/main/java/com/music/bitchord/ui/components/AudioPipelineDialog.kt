@@ -225,18 +225,20 @@ fun AudioPipelineDialog(
             pulseProgress = 0f
             return@LaunchedEffect
         }
-        pulseProgress = 0f
-        val anim = Animatable(0f)
-        while (isActive) {
-            anim.snapTo(0f)
-            anim.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = 2400,
-                    easing = LinearEasing,
-                ),
-            ) {
-                pulseProgress = value
+        withSystemMotion { moving ->
+            pulseProgress = 0f
+            val anim = Animatable(0f)
+            while (moving && isActive) {
+                anim.snapTo(0f)
+                anim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 2400,
+                        easing = LinearEasing,
+                    ),
+                ) {
+                    pulseProgress = value
+                }
             }
         }
     }

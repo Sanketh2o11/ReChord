@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.components.withSystemMotion
 import com.music.bitchord.ui.haptics.HapticsSettings
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.rememberArtworkColors
@@ -101,14 +102,21 @@ fun ReplayYearButton(badge: ReplayYearBadge, height: Dp, modifier: Modifier = Mo
             rollIn.snapTo(inEnd)
             return@LaunchedEffect
         }
-        rollIn.snapTo(0f)
-        rollIn.animateTo(inEnd, tween(inEnd.toInt(), easing = LinearEasing))
-        while (true) {
-            delay(LOOP_PAUSE_MS)
-            rollOut.animateTo(outEnd, tween(outEnd.toInt(), easing = LinearEasing))
-            rollIn.snapTo(0f)
+        withSystemMotion { moving ->
             rollOut.snapTo(0f)
+            if (!moving) {
+                rollIn.snapTo(inEnd)
+                return@withSystemMotion
+            }
+            rollIn.snapTo(0f)
             rollIn.animateTo(inEnd, tween(inEnd.toInt(), easing = LinearEasing))
+            while (true) {
+                delay(LOOP_PAUSE_MS)
+                rollOut.animateTo(outEnd, tween(outEnd.toInt(), easing = LinearEasing))
+                rollIn.snapTo(0f)
+                rollOut.snapTo(0f)
+                rollIn.animateTo(inEnd, tween(inEnd.toInt(), easing = LinearEasing))
+            }
         }
     }
 
