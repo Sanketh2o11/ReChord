@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,10 +17,15 @@ import com.music.bitchord.ui.theme.BitChordTheme
 import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.Before
+import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
 
+// Experiment only, not for merge: the a0/a1/a2 tests run first, in that order, to show what the
+// emulator cannot draw.
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 @RunWith(AndroidJUnit4::class)
 class LandscapePlayerControlsTest {
     @get:Rule val ui = createComposeRule()
@@ -29,13 +35,33 @@ class LandscapePlayerControlsTest {
     private val taps = mutableListOf<String>()
     private var likeStatus by mutableStateOf(LikeStatus.INDIFFERENT)
     private var captionWasHidden = false
+    private var blurWasReduced = false
 
     @Before fun showCaption() {
         captionWasHidden = AppSettings.hideSongStatus.value
         AppSettings.setHideSongStatus(false)
+        blurWasReduced = AppSettings.reduceDynamicBlur.value
     }
 
-    @After fun restoreCaption() = AppSettings.setHideSongStatus(captionWasHidden)
+    @After fun restoreCaption() {
+        AppSettings.setHideSongStatus(captionWasHidden)
+        AppSettings.setReduceDynamicBlur(blurWasReduced)
+    }
+
+    /** Caption and player with no like: no receipt, no filled heart. */
+    @Test fun a0_captionWithoutLike() {
+        probe("a0 show")
+        show(phone)
+        ui.mainClock.advanceTimeBy(5_000)
+        ui.onNodeWithText("Playing from Road mix").assertIsDisplayed()
+        probe("a0 done")
+    }
+
+    /** Everything the failing check draws, except the live blur. */
+    @Test fun a1_likeWithBlurReduced() {
+        AppSettings.setReduceDynamicBlur(true)
+        changeOpensThePicker("a1")
+    }
 
     @Test fun phoneOnItsSide() = controlsWork(phone)
 
@@ -51,15 +77,26 @@ class LandscapePlayerControlsTest {
         ui.onNodeWithText("Playing from Road mix").assertDoesNotExist()
     }
 
-    @Test fun likeReceiptChangeOpensThePlaylistPicker() {
+    @Test fun a2_likeReceiptChangeOpensThePlaylistPicker() = changeOpensThePicker("a2")
+
+    private fun probe(step: String) {
+        Log.i("LandscapeProbe", step)
+    }
+
+    private fun changeOpensThePicker(run: String) {
+        probe("$run show")
         show(phone)
+        probe("$run tap Like")
         tap("Like")
+        probe("$run receipt")
         ui.onNodeWithText("Added to Liked Music").assertIsDisplayed()
+        probe("$run tap Change")
         ui.onNodeWithText("Change").assertIsDisplayed().performClick()
         ui.mainClock.advanceTimeBy(1_000)
         // The host opens the playlist picker from this callback.
         ui.runOnIdle { assertEquals(listOf("like", "picker"), taps) }
         ui.onNodeWithText("Change").assertDoesNotExist()
+        probe("$run done")
     }
 
     @Test fun likeReceiptLeavesOnItsOwn() {
