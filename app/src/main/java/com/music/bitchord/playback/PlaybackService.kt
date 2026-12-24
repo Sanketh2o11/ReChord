@@ -1096,13 +1096,19 @@ class PlaybackService : MediaLibraryService() {
                     if (boundedContextWindow != null) clearBoundedContext()
                 } else {
                     player?.let(::saveQueueSnapshot)
+                    // Videos left alone while following are judged again. Posted,
+                    // as the speaker is still handing over; and not under another
+                    // one, which would restart its song on a new row.
+                    scope.launch {
+                        if (!speakers.active) player?.let(::convertVideosAround)
+                    }
                 }
             },
         )
     }
 
     /** Every remote speaker, as the one the session player reports. */
-    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker, pcSpeaker)) }
+    private val speakers: Speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker, pcSpeaker)) }
 
     /**
      * Binds playback to a Listen Together party, when there is one.
@@ -12859,7 +12865,7 @@ internal fun shouldDeferVersionSwap(remoteSpeakerActive: Boolean): Boolean = rem
 
 /** Whether "Replace music videos with tracks" may rewrite queue rows now. */
 internal fun shouldReplaceMusicVideos(settingActive: Boolean, followingPeer: Boolean): Boolean =
-    settingActive
+    settingActive && !followingPeer
 
 /** Releases old focus owners before starting the replacement player. */
 internal fun retireThenStart(oldActive: ExoPlayer, oldSpare: ExoPlayer, newActive: ExoPlayer, playWhenReady: Boolean) {
