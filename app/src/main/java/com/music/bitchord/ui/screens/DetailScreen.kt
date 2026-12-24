@@ -8,7 +8,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -92,7 +97,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -2269,13 +2273,41 @@ internal fun SuggestedAddButton(state: AddRow, accent: Color, onAdd: () -> Unit)
         when (state) {
             AddRow.Ready -> Icon(Icons.Rounded.Add, stringResource(R.string.add_to_playlist), Modifier.size(20.dp), accent)
             AddRow.Added -> Icon(BitChordIcons.Check, stringResource(R.string.song_added_to_playlist), Modifier.size(20.dp), accent)
-            AddRow.Adding -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp).clearAndSetSemantics { },
-                    strokeWidth = 2.dp,
-                    color = accent,
-                )
-            }
+            AddRow.Adding -> SuggestedAddDots(accent)
+        }
+    }
+}
+
+@Composable
+private fun SuggestedAddDots(accent: Color) {
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lights = if (reduced) null else {
+        val transition = rememberInfiniteTransition(label = "Suggested add")
+        List(3) { dot ->
+            transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 0.25f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 1200
+                        1f at 160
+                        1f at 480
+                        0.25f at 800
+                    },
+                    initialStartOffset = StartOffset(dot * 180),
+                ),
+                label = "Dot $dot",
+            )
+        }
+    }
+    Canvas(Modifier.width(21.dp).height(5.dp)) {
+        val radius = size.height / 2f
+        repeat(3) { dot ->
+            drawCircle(
+                color = accent.copy(alpha = lights?.get(dot)?.value ?: 1f),
+                radius = radius,
+                center = Offset(center.x + (dot - 1) * 8.dp.toPx(), center.y),
+            )
         }
     }
 }
