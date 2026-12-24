@@ -412,7 +412,20 @@ class CastPlayback(
                 sink?.onRemotePlaybackChanged()
                 return
             }
-            if (!queueRestoreLoadAccepted || remoteMediaId() != expected) return
+            val idleWithError = state == MediaStatus.PLAYER_STATE_IDLE &&
+                status.idleReason == MediaStatus.IDLE_REASON_ERROR
+            when (expectedLoad(queueRestoreLoadAccepted, expected, remoteMediaId(), idleWithError)) {
+                ExpectedLoad.IGNORE -> return
+                ExpectedLoad.FAILED -> {
+                    dropExpectation()
+                    wantsPlay = false
+                    loading = false
+                    say(R.string.cast_track_unsupported)
+                    sink?.onRemotePlaybackChanged()
+                    return
+                }
+                ExpectedLoad.CHECK_PLACE -> Unit
+            }
             if (state == MediaStatus.PLAYER_STATE_IDLE ||
                 (state == MediaStatus.PLAYER_STATE_PAUSED && wantsPlay) ||
                 (state == MediaStatus.PLAYER_STATE_PLAYING && !wantsPlay)
@@ -459,6 +472,11 @@ class CastPlayback(
             scheduleReconcile()
         }
         sink?.onRemotePlaybackChanged()
+    }
+
+    /** The load being waited for did not work out: nothing more is expected of it. */
+    private fun dropExpectation() {
+        queueRestoreExpectedMediaId = null
     }
 
     /** The receiver played its last queued track to the end. */
