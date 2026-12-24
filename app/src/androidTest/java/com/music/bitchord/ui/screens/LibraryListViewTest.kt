@@ -10,7 +10,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.theme.BitChordTheme
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,8 +26,26 @@ class LibraryListViewTest {
 
     private val longName = "Road trip " + "with a very long playlist name ".repeat(8)
 
-    private fun show(direction: LayoutDirection) {
-        val items = listOf("Gym", longName, "أغاني الطريق").map {
+    // The view choice is saved, so every test starts from the list and leaves it there.
+    @Before @After fun listView() = AppSettings.setLibraryGridView(false)
+
+    private fun bounds(title: String) = ui.onNodeWithText(title).getUnclippedBoundsInRoot()
+
+    private fun assertStacked() {
+        assertEquals(bounds("Gym").left, bounds(longName).left)
+        assertTrue(bounds(longName).top > bounds("Gym").top)
+    }
+
+    private fun assertSideBySide() {
+        assertEquals(bounds("Gym").top, bounds(longName).top)
+        assertTrue(bounds("Gym").left != bounds(longName).left)
+    }
+
+    private fun show(
+        direction: LayoutDirection,
+        titles: List<String> = listOf("Gym", longName, "أغاني الطريق"),
+    ) {
+        val items = titles.map {
             ShelfItem(title = it, subtitle = "", thumbnailUrl = null, videoId = null, browseId = it)
         }
         ui.setContent {
@@ -40,27 +63,66 @@ class LibraryListViewTest {
         }
     }
 
-    @Test fun searchesEmptiesAndSwitchesView() {
+    @Test fun searchNarrowsReportsNoMatchAndClears() {
         show(LayoutDirection.Ltr)
         ui.onNodeWithText("Gym").assertIsDisplayed()
-        ui.onNodeWithText(longName).assertIsDisplayed()
 
         ui.onNode(hasSetTextAction()).performTextInput("gym")
         ui.onNodeWithText(longName).assertDoesNotExist()
 
         ui.onNode(hasSetTextAction()).performTextReplacement("zzz")
         ui.onNodeWithText("No results for “zzz”").assertIsDisplayed()
+        ui.onNodeWithText("Gym").assertDoesNotExist()
 
         ui.onNode(hasSetTextAction()).performTextClearance()
-        ui.onNodeWithContentDescription("Grid view").performClick()
-        ui.onNodeWithContentDescription("List view").assertIsDisplayed()
+        ui.onNodeWithText("No results for “zzz”").assertDoesNotExist()
         ui.onNodeWithText("Gym").assertIsDisplayed()
+        ui.onNodeWithText(longName).assertIsDisplayed()
     }
 
-    @Test fun rightToLeftListAndSearch() {
+    @Test fun emptyShelfSearchesWithoutCrashing() {
+        show(LayoutDirection.Ltr, titles = emptyList())
+        ui.onNodeWithText("No results", substring = true).assertDoesNotExist()
+        ui.onNode(hasSetTextAction()).performTextInput("gym")
+        ui.onNodeWithText("No results for “gym”").assertIsDisplayed()
+    }
+
+    @Test fun switchingViewChangesTheLayout() {
+        show(LayoutDirection.Ltr)
+        assertStacked()
+        ui.onNodeWithContentDescription("Grid view").performClick()
+        ui.waitForIdle()
+        assertSideBySide()
+        ui.onNodeWithContentDescription("List view").performClick()
+        ui.waitForIdle()
+        assertStacked()
+    }
+
+    @Test fun gridChoiceSurvivesRestart() {
+        show(LayoutDirection.Ltr)
+        ui.onNodeWithContentDescription("Grid view").performClick()
+        ui.waitForIdle()
+        // Forget the value in memory, then read the saved one as a cold start does.
+        ui.runOnIdle {
+            AppSettings.libraryGridView.value = false
+            AppSettings.reload()
+        }
+        ui.waitForIdle()
+        ui.onNodeWithContentDescription("List view").assertIsDisplayed()
+        assertSideBySide()
+    }
+
+    @Test fun rightToLeftMirrorsListAndGrid() {
         show(LayoutDirection.Rtl)
-        ui.onNodeWithText("أغاني الطريق").assertIsDisplayed()
-        ui.onNodeWithText(longName).assertIsDisplayed()
+        val middle = ui.onRoot().getUnclippedBoundsInRoot().right / 2
+        // The title's own node: it starts beside the art, on the right.
+        val title = ui.onNodeWithText("Gym", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(title.left > middle)
+
+        ui.onNodeWithContentDescription("Grid view").performClick()
+        ui.waitForIdle()
+        assertTrue(bounds("Gym").left > bounds(longName).left)
+
         ui.onNode(hasSetTextAction()).performTextInput("أغاني")
         ui.onNodeWithText("أغاني الطريق").assertIsDisplayed()
         ui.onNodeWithText("Gym").assertDoesNotExist()
