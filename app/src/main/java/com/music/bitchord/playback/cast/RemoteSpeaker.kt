@@ -43,7 +43,6 @@ interface RemoteSpeaker {
     /** The track the receiver is on; null when only the phone's queue knows. */
     val mediaId: String? get() = null
 
-
     /** Lets go without handing anything back to the phone's player: another output takes over. */
     fun letGo() = Unit
 
