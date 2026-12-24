@@ -846,8 +846,6 @@ internal class WatchSpeaker(
 
     private val main = Handler(Looper.getMainLooper())
     private val limit = LoadLimit { delayMs, run -> main.postDelayed(run, delayMs) }
-    /** The last load was given up on: Play loads again. */
-    private var stalled = false
 
     override val playWhenReady: Boolean get() = wantsPlay
     override val isPlaying: Boolean get() = active && !loading && status?.isPlaying == true
@@ -917,7 +915,6 @@ internal class WatchSpeaker(
         val position = positionMs
         send(P.SPEAKER_STOP)
         limit.cancel()
-        stalled = false
         active = false
         WearBridge.setWatchSession(false)
         AppSettings.streamCeilingOverride.value = null
@@ -946,7 +943,7 @@ internal class WatchSpeaker(
     override fun play() {
         if (!active) return
         wantsPlay = true
-        if (finished || stalled) {
+        if (finished || limit.gaveUp) {
             val at = if (finished) 0L else requestedPositionMs
             finished = false
             localPlayer()?.currentMediaItem?.let { load(it, at, play = true) }
@@ -995,6 +992,7 @@ internal class WatchSpeaker(
             requestedPositionMs = 0L
             requestedAt = SystemClock.elapsedRealtime()
             onWatch = emptyList()
+            limit.cancel()
             send(P.SPEAKER_STOP)
             changed()
         }
@@ -1018,12 +1016,13 @@ internal class WatchSpeaker(
             sendAhead()
             return
         }
-        if (item.mediaId in onWatch && !loading && !stalled) {
+        if (item.mediaId in onWatch && !loading && !limit.gaveUp) {
             // Held already: a jump, and an instant one.
             finished = false
             requestedPositionMs = 0L
             requestedAt = SystemClock.elapsedRealtime()
             send(P.SPEAKER_JUMP, item.mediaId)
+            limit.start(item.mediaId, ::giveUp)
             changed()
         } else {
             load(item, 0L, play = wantsPlay || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
@@ -1050,7 +1049,7 @@ internal class WatchSpeaker(
         if (!active) return
         val s = Status(
             mediaId = map.getString(P.KEY_MEDIA_ID).orEmpty(),
-            state = map.getInt(P.KEY_STATE),
+            state = limit.reads(map.getInt(P.KEY_STATE)),
             playWhenReady = map.getBoolean(P.KEY_PLAYING),
             isPlaying = map.getBoolean(P.KEY_ADVANCING),
             positionMs = map.getLong(P.KEY_POSITION_MS),
@@ -1060,8 +1059,7 @@ internal class WatchSpeaker(
             at = SystemClock.elapsedRealtime(),
         )
         // A late report about another song must not move the phone back to it.
-        if (stalled && s.mediaId != localPlayer()?.currentMediaItem?.mediaId) return
-        if (s.state == Player.STATE_READY) stalled = false
+        if (limit.gaveUp && s.mediaId != localPlayer()?.currentMediaItem?.mediaId) return
         val queueRestoreCompleted = queueRestoreExpectedMediaId != null
         queueRestoreExpectedMediaId?.let { expected ->
             if (expected.isEmpty()) {
@@ -1079,6 +1077,7 @@ internal class WatchSpeaker(
             ) return
             queueRestoreExpectedMediaId = null
         }
+        limit.heard(s.mediaId, s.state)
         val volumeChanged = status?.let { it.volume != s.volume } ?: true
         status = s
         requestedAt = 0L
@@ -1091,6 +1090,10 @@ internal class WatchSpeaker(
         val player = localPlayer()
         if (player != null && s.mediaId.isNotEmpty() && player.currentMediaItem?.mediaId != s.mediaId) {
             // The watch moved on by itself: the phone's queue follows.
+            if (!loading) {
+                requestedPositionMs = s.positionMs
+                limit.movedTo(s.mediaId, s.state, ::giveUp)
+            }
             indexOf(player, s.mediaId)?.let { player.seekTo(it, 0L) }
         }
         if (!loading && s.state == Player.STATE_ENDED) onWatchFinished()
@@ -1139,8 +1142,7 @@ internal class WatchSpeaker(
             putInt(P.KEY_REPEAT, player.repeatMode)
         }
         send(P.SPEAKER_LOAD, map.toByteArray())
-        stalled = false
-        limit.start(item.mediaId, { active && (loading || queueRestoreExpectedMediaId != null || status?.state == Player.STATE_BUFFERING) }, ::giveUp)
+        limit.start(item.mediaId, ::giveUp)
         changed()
     }
 
@@ -1149,7 +1151,6 @@ internal class WatchSpeaker(
         queueRestoreExpectedMediaId = null
         loading = false
         wantsPlay = false
-        stalled = true
         requestedAt = 0L
         status = status?.let {
             Status(
