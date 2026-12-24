@@ -1,10 +1,12 @@
 package com.music.bitchord.auth
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JsResult
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -91,6 +93,46 @@ fun clearDiscordWebSession() {
     runCatching {
         val storage = WebStorage.getInstance()
         DISCORD_SESSION_ORIGINS.forEach { storage.deleteOrigin(it) }
+    }
+    DISCORD_SESSION_ORIGINS.forEach { clearLocalStorage(it) }
+}
+
+private var webSessionContext: Context? = null
+
+/** Lets [clearDiscordWebSession] open a page of its own; called once at launch. */
+internal fun initDiscordWebSession(context: Context) {
+    webSessionContext = context.applicationContext
+}
+
+/**
+ * [WebStorage.deleteOrigin] covers Web SQL only, and [WebStorage.deleteAllData]
+ * would take YouTube Music's and Spotify's data too. localStorage, where Discord
+ * keeps its token, is cleared by a script on a blank page under its own origin.
+ * Nothing is fetched.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+private fun clearLocalStorage(origin: String) {
+    val context = webSessionContext ?: return
+    runCatching {
+        val web = WebView(context)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.blockNetworkLoads = true
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) = view.destroy()
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                view.destroy()
+                return true
+            }
+        }
+        web.loadDataWithBaseURL(
+            "$origin/",
+            "<script>localStorage.clear();sessionStorage.clear()</script>",
+            "text/html",
+            "utf-8",
+            null,
+        )
     }
 }
 
