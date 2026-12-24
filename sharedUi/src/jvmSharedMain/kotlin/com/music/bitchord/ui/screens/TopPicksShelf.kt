@@ -1667,7 +1667,10 @@ private val CollagePalettes = listOf(
     CollagePalette(Color(0xFF8E1426), Color(0xFFF0364F), Color(0xFFFFC4CC)),
 )
 
-private fun collagePalette(name: String): CollagePalette = CollagePalettes[abs(name.hashCode()) % CollagePalettes.size]
+private fun collagePalette(name: String): CollagePalette = CollagePalettes[collagePaletteIndex(name)]
+
+/** Widened first: Int.MIN_VALUE has no positive Int, so its abs() stays negative and falls off the list. */
+internal fun collagePaletteIndex(name: String): Int = (abs(name.hashCode().toLong()) % CollagePalettes.size).toInt()
 
 /**
  * The artist in a large circle, with up to two related artists in smaller
