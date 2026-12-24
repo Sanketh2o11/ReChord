@@ -611,6 +611,7 @@ private data class AppMessages(
     val versionSwitchInPartyMessage: String,
     val songAddedToPlaylistMessage: String,
     val songAlreadyInPlaylistMessage: String,
+    val playlistSongFailedTemplate: String,
     val genericFailedMessage: String,
     val spotifyImportFallbackTemplate: String,
     val spotifyImportDoneTemplate: String,
@@ -646,6 +647,7 @@ private fun appMessages() = AppMessages(
     versionSwitchInPartyMessage = stringResource(R.string.version_switch_in_party),
     songAddedToPlaylistMessage = stringResource(R.string.song_added_to_playlist),
     songAlreadyInPlaylistMessage = stringResource(R.string.song_already_in_playlist),
+    playlistSongFailedTemplate = stringResource(R.string.playlist_song_failed),
     genericFailedMessage = stringResource(R.string.failed),
     spotifyImportFallbackTemplate = stringResource(R.string.spotify_import_local_fallback),
     spotifyImportDoneTemplate = stringResource(R.string.spotify_import_done),
@@ -3908,7 +3910,7 @@ private fun BitChordApp(
                                     suggestedState = { id -> viewModel.suggestedAdds.state(page.browseId to id) },
                                     onAddSuggested = { song ->
                                         viewModel.addSuggestedSong(page.browseId, song) {
-                                            showQueueNotice(context.getString(R.string.playlist_song_failed, song.title))
+                                            showQueueNotice(appText.playlistSongFailedTemplate.format(appText.resourceLocale, song.title))
                                         }
                                     },
                                     // Saving is an account action, so it isn't offered to a
