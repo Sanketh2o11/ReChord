@@ -39,6 +39,7 @@ import com.music.bitchord.playback.ACTION_TOGGLE_FAVORITE
 import com.music.bitchord.playback.ACTION_TOGGLE_SHUFFLE
 import com.music.bitchord.playback.CarArtwork
 import com.music.bitchord.playback.PlaybackService
+import com.music.bitchord.playback.cast.LoadLimit
 import com.music.bitchord.ui.player.artworkMeshColors
 import com.music.bitchord.widget.MediaWidgetSnapshot
 import android.net.Uri
@@ -843,6 +844,11 @@ internal class WatchSpeaker(
     /** What the watch holds, the playing track first. */
     private var onWatch: List<String> = emptyList()
 
+    private val main = Handler(Looper.getMainLooper())
+    private val limit = LoadLimit { delayMs, run -> main.postDelayed(run, delayMs) }
+    /** The last load was given up on: Play loads again. */
+    private var stalled = false
+
     override val playWhenReady: Boolean get() = wantsPlay
     override val isPlaying: Boolean get() = active && !loading && status?.isPlaying == true
 
@@ -910,6 +916,8 @@ internal class WatchSpeaker(
         val wasPlaying = wantsPlay
         val position = positionMs
         send(P.SPEAKER_STOP)
+        limit.cancel()
+        stalled = false
         active = false
         WearBridge.setWatchSession(false)
         AppSettings.streamCeilingOverride.value = null
@@ -938,9 +946,10 @@ internal class WatchSpeaker(
     override fun play() {
         if (!active) return
         wantsPlay = true
-        if (finished) {
+        if (finished || stalled) {
+            val at = if (finished) 0L else requestedPositionMs
             finished = false
-            localPlayer()?.currentMediaItem?.let { load(it, 0L, play = true) }
+            localPlayer()?.currentMediaItem?.let { load(it, at, play = true) }
             return
         }
         send(P.SPEAKER_PLAY)
@@ -1009,7 +1018,7 @@ internal class WatchSpeaker(
             sendAhead()
             return
         }
-        if (item.mediaId in onWatch && !loading) {
+        if (item.mediaId in onWatch && !loading && !stalled) {
             // Held already: a jump, and an instant one.
             finished = false
             requestedPositionMs = 0L
@@ -1050,6 +1059,9 @@ internal class WatchSpeaker(
             volumeMax = map.getInt(P.KEY_VOLUME_MAX),
             at = SystemClock.elapsedRealtime(),
         )
+        // A late report about another song must not move the phone back to it.
+        if (stalled && s.mediaId != localPlayer()?.currentMediaItem?.mediaId) return
+        if (s.state == Player.STATE_READY) stalled = false
         val queueRestoreCompleted = queueRestoreExpectedMediaId != null
         queueRestoreExpectedMediaId?.let { expected ->
             if (expected.isEmpty()) {
@@ -1072,7 +1084,8 @@ internal class WatchSpeaker(
         requestedAt = 0L
         if (s.mediaId == onWatch.firstOrNull() || s.mediaId in onWatch) loading = false
         // The watch's word on play state wins — a headset unplugged, focus lost.
-        if (!loading) wantsPlay = s.playWhenReady
+        // Idle with a song held is a failed one, whatever it says it wants: nothing sounds.
+        if (!loading) wantsPlay = s.playWhenReady && !(s.state == Player.STATE_IDLE && s.mediaId.isNotEmpty())
         if (queueRestoreCompleted) sendAhead()
 
         val player = localPlayer()
@@ -1126,6 +1139,33 @@ internal class WatchSpeaker(
             putInt(P.KEY_REPEAT, player.repeatMode)
         }
         send(P.SPEAKER_LOAD, map.toByteArray())
+        stalled = false
+        limit.start({ active && (loading || queueRestoreExpectedMediaId != null || status?.state == Player.STATE_BUFFERING) }, ::giveUp)
+        changed()
+    }
+
+    /** The watch has not started the song in time: show it paused where it was asked to be. */
+    private fun giveUp() {
+        queueRestoreExpectedMediaId = null
+        loading = false
+        wantsPlay = false
+        stalled = true
+        requestedAt = 0L
+        status = status?.let {
+            Status(
+                mediaId = localPlayer()?.currentMediaItem?.mediaId.orEmpty(),
+                state = Player.STATE_IDLE,
+                playWhenReady = false,
+                isPlaying = false,
+                positionMs = requestedPositionMs,
+                durationMs = 0L,
+                volume = it.volume,
+                volumeMax = it.volumeMax,
+                at = SystemClock.elapsedRealtime(),
+            )
+        }
+        send(P.SPEAKER_PAUSE)
+        sink?.onRemotePlaybackChanged()
         changed()
     }
 
