@@ -310,6 +310,8 @@ internal class PcSpeaker(
     override fun onLocalTransition(item: MediaItem?, reason: Int) {
         if (!active || item == null || (adopting && following)) return
         if (item.mediaId == status?.track?.id && !loading) {
+            // The desktop's own song, tapped on the phone in another list: that list is the phone's.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) ownFromHere()
             // The desktop moved first; this is the phone catching up. A followed
             // desktop's queue is its own: moving along it sends nothing.
             if (following && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) rememberQueue() else sendQueue()
@@ -481,12 +483,7 @@ internal class PcSpeaker(
         val peer = peerId ?: return
         val (tracks, index) = window(player)
         if (tracks.isEmpty() || index < 0) return
-        if (following) {
-            // The phone's own music from here on.
-            following = false
-            paused = null
-            onFollowChanged(false)
-        }
+        ownFromHere()
         wantsPlay = play
         loading = true
         requestedPositionMs = positionMs
@@ -504,6 +501,14 @@ internal class PcSpeaker(
         )
         if (!sent) stop(resumeHere = false)
         changed()
+    }
+
+    /** The phone's own music from here on: nothing to restore, and the desktop is stopped with it. */
+    private fun ownFromHere() {
+        if (!following) return
+        following = false
+        paused = null
+        onFollowChanged(false)
     }
 
     private fun sendQueue() {
