@@ -21,7 +21,7 @@ for abi in universal arm64-v8a armeabi-v7a x86_64; do
   "$tools/zipalign" -c 4 "$apk"
   "$tools/aapt" dump badging "$apk" > "$out/badging.txt"
   grep -Fqx "application-label:'ReChord'" "$out/badging.txt"
-  grep -F "versionCode='48' versionName='1.12'" "$out/badging.txt"
+  grep -F "versionCode='49' versionName='1.13'" "$out/badging.txt"
   "$analyzer" manifest print "$apk" > "$out/manifest.xml"
   unzip -p "$apk" 'assets/composeResources/*/drawable/ic_logo.xml' | cmp - sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml
   for f in Logo.svg LogoTransparent.svg; do
