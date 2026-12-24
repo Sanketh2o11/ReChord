@@ -627,3 +627,87 @@ func TestLeavingEndsTheSocketsControl(t *testing.T) {
 		t.Fatalf("a member who left still paused the party")
 	}
 }
+
+// Reconnecting makes the server close the member's previous socket. That
+// socket's cleanup runs after the new one is attached and must not mark the
+// member offline, nor start the countdown that expires an empty party.
+func TestReconnectingKeepsTheMemberConnected(t *testing.T) {
+	ts := setupTestServer()
+	defer ts.Close()
+
+	b, _ := json.Marshal(map[string]string{"userId": "u1", "deviceId": "d1", "displayName": "Host"})
+	res, err := http.Post(ts.URL+"/api/parties", "application/json", bytes.NewReader(b))
+	if err != nil {
+		t.Fatalf("create party: %v", err)
+	}
+	defer res.Body.Close()
+	var created map[string]interface{}
+	_ = json.NewDecoder(res.Body).Decode(&created)
+	code := created["code"].(string)
+	token := created["token"].(string)
+
+	u, _ := url.Parse(ts.URL)
+	u.Scheme = "ws"
+	u.Path = fmt.Sprintf("/ws/parties/%s", code)
+	connect := func() *websocket.Conn {
+		ws, _, err := websocket.DefaultDialer.Dial(u.String(), http.Header{"Authorization": {"Bearer " + token}})
+		if err != nil {
+			t.Fatalf("WebSocket connection failed: %v", err)
+		}
+		return ws
+	}
+	awaitMembers := func(ws *websocket.Conn, why string) {
+		_ = ws.SetReadDeadline(time.Now().Add(5 * time.Second))
+		for {
+			var f map[string]interface{}
+			if err := ws.ReadJSON(&f); err != nil {
+				t.Fatalf("no members frame for %s: %v", why, err)
+			}
+			if f["type"] == protocol.FrameMembers {
+				return
+			}
+		}
+	}
+
+	p := store.Find(code)
+	p.Lock()
+	host, err := p.Authenticate(token)
+	p.Unlock()
+	if err != nil {
+		t.Fatalf("authenticate: %v", err)
+	}
+	status := func() (connected, empty bool) {
+		p.Lock()
+		defer p.Unlock()
+		return host.Connected, p.EmptySinceMs != nil
+	}
+
+	first := connect()
+	defer first.Close()
+	awaitMembers(first, "the first connection")
+
+	// The first socket is still open, as when a phone changes networks. Its
+	// cleanup has finished once the second frame arrives.
+	second := connect()
+	defer second.Close()
+	awaitMembers(second, "the reconnect")
+	awaitMembers(second, "the first socket's cleanup")
+
+	if connected, empty := status(); !connected || empty {
+		t.Fatalf("after reconnecting: connected=%v, party empty=%v; want true, false", connected, empty)
+	}
+
+	// Really leaving still counts as offline.
+	_ = second.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		connected, empty := status()
+		if !connected && empty {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("after disconnecting: connected=%v, party empty=%v; want false, true", connected, empty)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

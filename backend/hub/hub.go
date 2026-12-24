@@ -105,6 +105,15 @@ func (h *Hub) MembersOnline(code string) []string {
 	return members
 }
 
+// IsOnline reports whether the member has a live socket in the party.
+func (h *Hub) IsOnline(code, memberId string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	_, ok := h.sockets[code][memberId]
+	return ok
+}
+
 func (h *Hub) ActiveCodes() []string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()

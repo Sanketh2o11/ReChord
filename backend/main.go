@@ -924,14 +924,11 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(config.WebSocketMaxBytes)
 	_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
 
-	p.Lock()
-	p.MarkConnected(member, true)
-	p.Unlock()
-
 	sc := hubInst.Attach(p.Code, member.MemberId, conn)
 
 	// Send welcome frame
 	p.Lock()
+	syncConnected(p, member)
 	welcome := map[string]interface{}{
 		"type":     protocol.FrameWelcome,
 		"you":      member.ToWire(),
@@ -950,7 +947,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		_ = sc.Close()
 
 		p.Lock()
-		p.MarkConnected(member, false)
+		syncConnected(p, member)
 		mFrame := membersFrame(p)
 		p.Unlock()
 
@@ -965,6 +962,16 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
 		handleSocketFrame(p, member, sc, raw)
 	}
+}
+
+// syncConnected copies the hub's answer onto the member. A reconnect closes the
+// member's previous socket, whose cleanup can finish after the new one is
+// attached, so neither handler may assume its own socket is the last word: that
+// marked a member who had just reconnected as offline, and expired the party of
+// a host listening alone. Call it with the party locked, after every attach or
+// detach.
+func syncConnected(p *party.Party, member *party.Member) {
+	p.MarkConnected(member, hubInst.IsOnline(p.Code, member.MemberId))
 }
 
 func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
