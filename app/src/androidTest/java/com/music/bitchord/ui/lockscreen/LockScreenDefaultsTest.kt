@@ -9,6 +9,7 @@ import com.music.bitchord.data.settings.AppSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -43,6 +44,8 @@ class LockScreenDefaultsTest {
         assertFalse(LockScreenAccess.granted(context))
         overlay("allow")
         awaitOverlay(true)
+        // The emulator is not MIUI, so the overlay switch is the only one left.
+        assertTrue(LockScreenAccess.granted(context))
     }
 
     @Test fun activityIsNotExported() {
