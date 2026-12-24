@@ -10,6 +10,7 @@ import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.music.bitchord.connect.LanConnect
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -224,6 +225,18 @@ object CastController {
             )
         }
         publishDevices()
+        // A desktop lets go before the receiver takes over, or both would play.
+        // Here rather than at connect, so a failed connection leaves it playing.
+        if (session.remoteMediaClient != null) {
+            if (resumed) {
+                // The receiver already has its queue: a followed desktop is left alone.
+                LanConnect.stopFollowing()
+            } else {
+                // The desktop's song comes to the phone still playing, and the
+                // receiver takes it from there, pausing the phone in the same call.
+                LanConnect.leavePeer(resumeHere = true)
+            }
+        }
         playback?.onSessionBegan(session, resumed)
     }
 

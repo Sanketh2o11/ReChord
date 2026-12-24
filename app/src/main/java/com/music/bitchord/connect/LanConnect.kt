@@ -301,6 +301,11 @@ object LanConnect {
         speaker?.takeIf { it.active }?.stop(resumeHere)
     }
 
+    /** Stops following a desktop playing its own music, leaving it playing. Main thread. */
+    fun stopFollowing() {
+        speaker?.takeIf { it.active && it.following }?.stop(resumeHere = false, PcSpeaker.StopReason.ENDED)
+    }
+
     fun setPeerVolume(fraction: Float) {
         speaker?.takeIf { it.active }?.setVolume(fraction)
     }
