@@ -26,7 +26,6 @@ class ReceiverHandoffTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val receiver = FakeReceiver()
     private val speakers = Speakers(listOf(receiver))
-    private var casting = false
     private lateinit var player: ExoPlayer
     private lateinit var receivers: PhoneReceivers
 
@@ -45,7 +44,7 @@ class ReceiverHandoffTest {
 
             override fun onRepeatModeChanged(repeatMode: Int) = speakers.onLocalRepeatChanged(repeatMode)
         })
-        receivers = PhoneReceivers({ player }, { speakers }, { listOf(receiver) }, { casting })
+        receivers = PhoneReceivers({ player }, { speakers }, { listOf(receiver) })
     }
 
     @After
@@ -65,18 +64,6 @@ class ReceiverHandoffTest {
     }
 
     @Test
-    fun aReceiverStillConnectingTakesTheNewSongAndThePhoneStaysQuiet() = onMain {
-        casting = true
-        player.playWhenReady = true
-
-        assertTrue(load(playing = true))
-
-        assertEquals("qaTrack0002" to true, receiver.arrival)
-        assertEquals("qaTrack0002", player.currentMediaItem?.mediaId)
-        assertFalse(player.playWhenReady)
-    }
-
-    @Test
     fun withThePhoneAsOutputTheQueueIsLeftToTheOrdinaryPath() = onMain {
         assertFalse(load(playing = true))
 
@@ -86,13 +73,10 @@ class ReceiverHandoffTest {
 
     /** A session that could not be set up, or is ending, never brings the receiver. */
     @Test
-    fun aChosenReceiverThatIsNotThereDoesNotKeepThePcsSong() = onMain {
-        casting = true
-
+    fun aReceiverThatIsNotThereDoesNotKeepThePcsSong() = onMain {
         assertFalse(load(playing = true))
 
         assertEquals("qaPhone0001", player.currentMediaItem?.mediaId)
-        assertNull(receiver.arrival)
     }
 
     @Test
@@ -114,18 +98,6 @@ class ReceiverHandoffTest {
         assertTrue(load.playing)
         assertFalse(receiver.active)
         assertFalse(player.playWhenReady)
-    }
-
-    @Test
-    fun aSongStillWaitingForItsReceiverGoesToThePcStillToPlay() = onMain {
-        casting = true
-        load(playing = true)
-
-        val handoff = receivers.handOff(::isPortable)
-
-        assertEquals("qaTrack0002", handoff?.mediaId)
-        assertEquals(true, handoff?.playing)
-        assertNull(receiver.arrival)
     }
 
     @Test
@@ -155,7 +127,6 @@ class ReceiverHandoffTest {
     /** A Cast or watch receiver that only writes down what it is told. */
     private class FakeReceiver : RemoteSpeaker {
         val calls = mutableListOf<String>()
-        var arrival: Pair<String, Boolean>? = null
         override var sink: CastSink? = null
         override var active = false
         override var mediaId: String? = null
@@ -175,15 +146,8 @@ class ReceiverHandoffTest {
             return true
         }
 
-        override fun playOnArrival(mediaId: String, playing: Boolean) {
-            arrival = mediaId to playing
-        }
-
-        override fun arrivalPlay(mediaId: String): Boolean? = arrival?.takeIf { it.first == mediaId }?.second
-
         override fun letGo() {
             active = false
-            arrival = null
         }
 
         override fun onLocalTransition(item: MediaItem?, reason: Int) {

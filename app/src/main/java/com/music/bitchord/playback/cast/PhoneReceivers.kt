@@ -12,13 +12,11 @@ internal class PhoneReceivers(
     /** The composite the service's player listeners report to. */
     private val speakers: () -> Speakers,
     private val receivers: () -> List<RemoteSpeaker>,
-    /** A Cast receiver is chosen, though it may not have arrived. */
-    private val casting: () -> Boolean,
     /** Readies the service for a new queue; false refuses it. */
     private val beforeLoad: () -> Boolean = { true },
 ) {
     /** Whether a receiver, not the phone, has the music. */
-    val chosen: Boolean get() = casting() || receivers().any { it.active }
+    val chosen: Boolean get() = receivers().any { it.active }
 
     /** Replaces the queue of the receiver that has the music. False: not taken, the phone plays it. */
     fun load(items: List<MediaItem>, index: Int, positionMs: Long, playing: Boolean, repeatMode: Int): Boolean {
@@ -32,9 +30,7 @@ internal class PhoneReceivers(
             player.setMediaItems(items, index, positionMs)
         }
         val item = player.currentMediaItem ?: return true
-        if (!speakers.restoreQueueCurrent(item, positionMs, playing)) {
-            receivers().forEach { it.playOnArrival(item.mediaId, playing) }
-        }
+        speakers.restoreQueueCurrent(item, positionMs, playing)
         return true
     }
 
@@ -42,15 +38,8 @@ internal class PhoneReceivers(
     fun handOff(accept: (String) -> Boolean): Handoff? {
         val player = player() ?: return null
         val local = player.currentMediaItem?.mediaId
-        val from = receivers().firstOrNull { it.active }
-        val handoff = if (from != null) {
-            Handoff(from.mediaId ?: local ?: return null, from.positionMs, from.playWhenReady)
-        } else {
-            // Still connecting: the phone's player holds the place, the receiver the intent.
-            if (local == null) return null
-            val play = receivers().firstNotNullOfOrNull { it.arrivalPlay(local) } ?: return null
-            Handoff(local, player.currentPosition.coerceAtLeast(0L), play)
-        }
+        val from = receivers().firstOrNull { it.active } ?: return null
+        val handoff = Handoff(from.mediaId ?: local ?: return null, from.positionMs, from.playWhenReady)
         if (!accept(handoff.mediaId)) return null
         receivers().forEach { it.letGo() }
         return handoff

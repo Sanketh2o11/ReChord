@@ -43,9 +43,6 @@ interface RemoteSpeaker {
     /** The track the receiver is on; null when only the phone's queue knows. */
     val mediaId: String? get() = null
 
-    /** A queue for a receiver still on its way: whether [mediaId] should play when it arrives. */
-    fun playOnArrival(mediaId: String, playing: Boolean) = Unit
-    fun arrivalPlay(mediaId: String): Boolean? = null
 
     /** Lets go without handing anything back to the phone's player: another output takes over. */
     fun letGo() = Unit

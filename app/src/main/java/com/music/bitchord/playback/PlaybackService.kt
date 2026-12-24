@@ -1120,7 +1120,6 @@ class PlaybackService : MediaLibraryService() {
             player = { player },
             speakers = { speakers },
             receivers = { listOf(castPlayback, watchSpeaker) },
-            casting = { CastController.state.value.casting },
             beforeLoad = {
                 // A party's queue is the server's: left to the ordinary path.
                 if (ListenTogether.state.value.inParty) {
