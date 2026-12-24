@@ -73,7 +73,16 @@ class Speakers(private val all: List<RemoteSpeaker>) : RemoteSpeaker {
     private val current: RemoteSpeaker get() = all.firstOrNull { it.active } ?: all.first()
 
     /** Runs [block], a change to the phone's queue, that the receivers are not told about. */
-    fun <T> quietly(block: () -> T): T = block()
+    fun <T> quietly(block: () -> T): T {
+        quiet = true
+        return try {
+            block()
+        } finally {
+            quiet = false
+        }
+    }
+
+    private var quiet = false
 
     override var sink: CastSink? = null
         set(value) {
@@ -96,10 +105,18 @@ class Speakers(private val all: List<RemoteSpeaker>) : RemoteSpeaker {
         active && current.restoreQueueCurrent(item, positionMs, playWhenReady)
     override fun setVolume(fraction: Float) = current.setVolume(fraction)
 
-    override fun onLocalTransition(item: MediaItem?, reason: Int) = all.forEach { it.onLocalTransition(item, reason) }
-    override fun onLocalQueueChanged() = all.forEach { it.onLocalQueueChanged() }
-    override fun onLocalRepeatChanged(repeatMode: Int) = all.forEach { it.onLocalRepeatChanged(repeatMode) }
-    override fun onLocalStartedPlaying(player: Player) = all.forEach { it.onLocalStartedPlaying(player) }
+    override fun onLocalTransition(item: MediaItem?, reason: Int) {
+        if (!quiet) all.forEach { it.onLocalTransition(item, reason) }
+    }
+    override fun onLocalQueueChanged() {
+        if (!quiet) all.forEach { it.onLocalQueueChanged() }
+    }
+    override fun onLocalRepeatChanged(repeatMode: Int) {
+        if (!quiet) all.forEach { it.onLocalRepeatChanged(repeatMode) }
+    }
+    override fun onLocalStartedPlaying(player: Player) {
+        if (!quiet) all.forEach { it.onLocalStartedPlaying(player) }
+    }
 }
 
 /** A receiver that never is one — the TV build's watch speaker. */

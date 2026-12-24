@@ -123,6 +123,9 @@ class CastPlayback(
 
     private var lastItemId = MediaQueueItem.INVALID_ITEM_ID
 
+    /** A queue that came in while the receiver was connecting: its track, and whether to play it. */
+    private var arrival: Pair<String, Boolean>? = null
+
     /** What the receiver was doing when its session started to end. */
     private var endPositionMs = 0L
     private var endMediaId: String? = null
@@ -215,6 +218,28 @@ class CastPlayback(
         return true
     }
 
+    override val mediaId: String?
+        get() = if (loading || queueRestoreExpectedMediaId != null) {
+            // The receiver still reports the track before.
+            localPlayer()?.currentMediaItem?.mediaId
+        } else {
+            remoteMediaId()
+        }
+
+    override fun playOnArrival(mediaId: String, playing: Boolean) {
+        arrival = mediaId to playing
+    }
+
+    override fun arrivalPlay(mediaId: String): Boolean? = arrival?.takeIf { it.first == mediaId }?.second
+
+    /** The session ending later finds nothing active, so it leaves the phone's player alone. */
+    override fun letGo() {
+        val was = active
+        resumeHereOnEnd = false
+        release()
+        if (was) sink?.onRemoteRouteChanged()
+    }
+
     // ---- session lifecycle --------------------------------------------------
 
     private val callback = object : RemoteMediaClient.Callback() {
@@ -236,6 +261,7 @@ class CastPlayback(
     private fun beginSession(newSession: CastSession, resumed: Boolean) {
         val remote = newSession.remoteMediaClient ?: return
         if (active && remote === client) return
+        val waiting = arrival
         release()
         session = newSession
         client = remote
@@ -245,16 +271,17 @@ class CastPlayback(
 
         val player = localPlayer()
         if (player != null) {
-            val wasPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED
-            val position = player.currentPosition.coerceAtLeast(0L)
             val currentId = player.currentMediaItem?.mediaId
+            val arriving = waiting?.takeIf { it.first == currentId }?.second
+            val wasPlaying = arriving ?: (player.playWhenReady && player.playbackState != Player.STATE_ENDED)
+            val position = player.currentPosition.coerceAtLeast(0L)
             // The phone goes quiet first, whatever happens next, so the two
             // are never both audible.
             player.pause()
             val onReceiver = remote.mediaStatus?.queueItems
                 ?.firstOrNull { it.itemId == remote.mediaStatus?.currentItemId }
                 ?.mediaId()
-            if (resumed && currentId != null && currentId == onReceiver) {
+            if (arriving == null && resumed && currentId != null && currentId == onReceiver) {
                 // A session that survived the app: the receiver is already on
                 // this track, so it keeps going instead of being restarted.
                 lastItemId = remote.mediaStatus?.currentItemId ?: MediaQueueItem.INVALID_ITEM_ID
@@ -285,6 +312,7 @@ class CastPlayback(
      * dropped, should not have the phone start playing out loud unprompted.
      */
     fun onSessionEnded(error: Int) {
+        arrival = null
         if (!active) return
         val resume = resumeHereOnEnd && endWasPlaying
         resumeHereOnEnd = false
@@ -301,10 +329,14 @@ class CastPlayback(
         sink?.onRemotePlaybackChanged()
     }
 
-    fun onConnectFailed() = say(R.string.cast_connect_failed)
+    fun onConnectFailed() {
+        arrival = null
+        say(R.string.cast_connect_failed)
+    }
 
     /** Lets go of the receiver without touching the phone's player. */
     fun release() {
+        arrival = null
         queueRestoreExpectedMediaId = null
         loadJob?.cancel()
         reconcileJob?.cancel()
@@ -360,6 +392,7 @@ class CastPlayback(
      * request is made of the receiver instead.
      */
     override fun onLocalStartedPlaying(player: Player) {
+        arrival = null
         if (!active) return
         player.pause()
         play()

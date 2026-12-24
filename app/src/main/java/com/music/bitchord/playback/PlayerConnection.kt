@@ -1061,6 +1061,14 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
         SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
         Bundle.EMPTY,
     ).await()
+    val (items, at) = newQueue(songs, startIndex)
+    setMediaItems(items, at, 0L)
+    prepare()
+    play()
+}
+
+/** [songs] as the items of a new queue, and where in it [startIndex]'s track ends up. */
+internal suspend fun newQueue(songs: List<Song>, startIndex: Int): kotlin.Pair<List<MediaItem>, Int> {
     // A queue started while shuffle is on goes in shuffled rather than being
     // played out of order — see [QueueShuffle]. The track the user picked still
     // leads, so it ends up at the top instead of at [startIndex].
@@ -1092,9 +1100,7 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
 
         mediaItems
     }
-    setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
-    prepare()
-    play()
+    return items to queueStartIndex(startIndex, items.size, shuffled)
 }
 
 /**

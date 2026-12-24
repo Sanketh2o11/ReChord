@@ -128,6 +128,11 @@ internal class PcSpeaker(
         if (active && peerId == peer) return
         if (active) stop(resumeHere = false)
         val player = localPlayer() ?: return
+        // Before [active]: this move is not one to send.
+        if (from != null) {
+            val at = indexOf(player, from.mediaId)
+            if (at != null) player.seekTo(at, from.positionMs) else player.seekTo(from.positionMs)
+        }
         val item = player.currentMediaItem ?: return
         if (!isPortable(item.mediaId)) {
             notPortable(peer)
@@ -135,8 +140,9 @@ internal class PcSpeaker(
         }
         peerId = peer
         active = true
-        val wasPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED
-        val position = player.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = from?.playing
+            ?: (player.playWhenReady && player.playbackState != Player.STATE_ENDED)
+        val position = (from?.positionMs ?: player.currentPosition).coerceAtLeast(0L)
         // Quiet first, then idle: a paused player keeps buffering whatever it
         // is moved to, and every move the desktop makes moves it.
         player.pause()

@@ -25,6 +25,8 @@ import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.playback.cast.PhoneReceivers
+import com.music.bitchord.playback.newQueue
 import com.music.bitchord.playback.PlaybackService
 import com.music.bitchord.playback.QueueShuffle
 import com.music.bitchord.playback.cast.CastController
@@ -159,6 +161,7 @@ object LanConnect {
     private var pairingDecision: CompletableDeferred<Boolean>? = null
 
     private var speaker: PcSpeaker? = null
+    private var phoneReceivers: PhoneReceivers? = null
 
     fun init(context: Context) {
         if (::app.isInitialized) return
@@ -212,10 +215,11 @@ object LanConnect {
     // ---- The speaker: this phone driving a desktop ---------------------------------
 
     /** Built by the playback service alongside the Cast and watch speakers. */
-    fun createSpeaker(
+    internal fun createSpeaker(
         localPlayer: () -> ExoPlayer?,
         onChanged: () -> Unit,
         onFollowChanged: (Boolean) -> Unit,
+        receivers: PhoneReceivers,
     ): RemoteSpeaker = PcSpeaker(
         localPlayer = localPlayer,
         send = { peer, message -> sessions[peer]?.send(message) != null },
@@ -230,7 +234,10 @@ object LanConnect {
             onChanged()
         },
         onFollowChanged = onFollowChanged,
-    ).also { speaker = it }
+    ).also {
+        speaker = it
+        phoneReceivers = receivers
+    }
 
     /** The queue on the phone's player is a desktop's own, only being followed. */
     val followingPeer: Boolean get() = speaker?.following == true
@@ -238,6 +245,7 @@ object LanConnect {
     fun releaseSpeaker() {
         speaker?.takeIf { it.active }?.stop(resumeHere = false, PcSpeaker.StopReason.ENDED)
         speaker = null
+        phoneReceivers = null
         _speakerPeer.value = null
         _speakerVolume.value = null
     }
@@ -246,7 +254,8 @@ object LanConnect {
     fun selectPeer(id: String) {
         if (speaker?.peerId == id && speaker?.active == true) return
         // One speaker at a time: a receiver lets go first, and the desktop
-        // picks the queue up from where the phone's player is.
+        // picks the queue up from where it was, read before it does.
+        val handoff = if (speaker != null) phoneReceivers?.handOff(::isPortable) else null
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
         if (WearBridge.watchOutput.value.active) WearBridge.leaveWatchOutput()
         val s = speaker
@@ -256,7 +265,7 @@ object LanConnect {
             withController { main.post { speaker?.start(id) } }
             return
         }
-        s.start(id)
+        s.start(id, handoff)
     }
 
     /**
@@ -756,16 +765,27 @@ object LanConnect {
     /** A desktop handing its music to this phone. */
     private fun receiveLoad(from: String, load: Load) {
         speaker?.takeIf { it.active }?.onPeerLoad()
-        if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
-        if (WearBridge.watchOutput.value.active) WearBridge.leaveWatchOutput()
         val songs = load.tracks.map { it.toSong() }
         if (songs.isEmpty()) return
         val name = _peers.value.firstOrNull { it.id == from }?.name
         withController { c ->
             scope.launch(Dispatchers.Main) {
-                c.repeatMode = Repeat.toPlayer(load.repeat)
-                c.playSongs(songs, load.index.coerceIn(songs.indices))
-                c.seekTo(c.currentMediaItemIndex, load.positionMs.coerceAtLeast(0L))
+                val index = load.index.coerceIn(songs.indices)
+                val position = load.positionMs.coerceAtLeast(0L)
+                val repeat = Repeat.toPlayer(load.repeat)
+                // A TV or watch that has the music keeps it, and gets the new queue.
+                phoneReceivers?.takeIf { it.chosen }?.let { receivers ->
+                    val (items, at) = newQueue(songs, index)
+                    if (receivers.load(items, at, position, load.playing, repeat)) {
+                        publishNow()
+                        return@launch
+                    }
+                }
+                if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
+                if (WearBridge.watchOutput.value.active) WearBridge.leaveWatchOutput()
+                c.repeatMode = repeat
+                c.playSongs(songs, index)
+                c.seekTo(c.currentMediaItemIndex, position)
                 if (!load.playing) c.pause()
                 publishNow()
                 if (name != null) toast(app.getString(R.string.connect_now_playing_here, name))

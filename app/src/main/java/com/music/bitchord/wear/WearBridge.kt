@@ -928,6 +928,11 @@ internal class WatchSpeaker(
         changed()
     }
 
+    override val mediaId: String?
+        get() = if (loading) localPlayer()?.currentMediaItem?.mediaId else status?.mediaId?.ifEmpty { null }
+
+    override fun letGo() = stop(resumeHere = false)
+
     // ---- transport ------------------------------------------------------------
 
     override fun play() {

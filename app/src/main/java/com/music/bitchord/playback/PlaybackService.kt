@@ -92,6 +92,7 @@ import kotlinx.coroutines.guava.future
 import com.music.bitchord.playback.audio.DspChain
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
+import com.music.bitchord.playback.cast.PhoneReceivers
 import com.music.bitchord.playback.cast.CastSink
 import com.music.bitchord.playback.cast.RemoteSpeaker
 import com.music.bitchord.playback.cast.Speakers
@@ -1088,6 +1089,7 @@ class PlaybackService : MediaLibraryService() {
     private val pcSpeaker by lazy {
         com.music.bitchord.connect.LanConnect.createSpeaker(
             localPlayer = { player },
+            receivers = phoneReceivers,
             onChanged = { publishWidgetState() },
             onFollowChanged = { following ->
                 // An old context must not top up a desktop's queue; and what is
@@ -1107,6 +1109,27 @@ class PlaybackService : MediaLibraryService() {
                     scope.launch {
                         if (!speakers.active) player?.let(::convertVideosAround)
                     }
+                }
+            },
+        )
+    }
+
+    /** Cast and the watch, for a desktop handing music to them or taking it back. */
+    private val phoneReceivers: PhoneReceivers by lazy {
+        PhoneReceivers(
+            player = { player },
+            speakers = { speakers },
+            receivers = { listOf(castPlayback, watchSpeaker) },
+            casting = { CastController.state.value.casting },
+            beforeLoad = {
+                // A party's queue is the server's: left to the ordinary path.
+                if (ListenTogether.state.value.inParty) {
+                    false
+                } else {
+                    crossfade?.cancelAutoMixVisual()
+                    invalidateQueueUndo()
+                    clearBoundedContext()
+                    true
                 }
             },
         )
