@@ -124,6 +124,48 @@ class PcSpeakerLetGoTest {
         assertEquals(listOf("qaTapped001"), ids())
     }
 
+    /** What a new Cast session does first: the receiver reads this player next. */
+    @Test
+    fun takingBackAPlayingFollowedPcLeavesThePhoneAtItsSongAndPlace() = onMain {
+        speaker.attach("pc", playing, queue)
+        speaker.stop(resumeHere = true)
+
+        assertEquals(letGo, sent)
+        assertTrue(player.playWhenReady)
+        assertEquals(first.id, player.currentMediaItem?.mediaId)
+        assertTrue(player.currentPosition >= playing.positionMs)
+    }
+
+    @Test
+    fun aLateReportOrDropFromATakenBackPcChangesNothing() = onMain {
+        speaker.attach("pc", playing, queue)
+        speaker.stop(resumeHere = true)
+        player.pause()
+        sent.clear()
+
+        speaker.onState(playing.copy(track = second, positionMs = 0))
+        speaker.onQueue(queue)
+        speaker.onPeerGone()
+
+        assertFalse(speaker.active)
+        assertFalse(player.playWhenReady)
+        assertEquals(first.id, player.currentMediaItem?.mediaId)
+        assertEquals(listOf(first.id, second.id), ids())
+        assertEquals(emptyList<ConnectMessage>(), sent)
+    }
+
+    @Test
+    fun tappingThePcsSongInAnotherListMakesThatListThePhonesOwn() = onMain {
+        speaker.attach("pc", playing, queue)
+        tap(first.id)
+        assertFalse(speaker.following)
+
+        speaker.onPeerGone()
+
+        assertEquals(listOf(first.id), ids())
+        assertEquals(listOf(true, false), follows)
+    }
+
     private fun assertPhoneQueueIsBack() {
         assertEquals(listOf("qaPhone0001", "qaPhone0002"), ids())
         assertEquals(1, player.currentMediaItemIndex)
