@@ -1647,15 +1647,11 @@ fun SettingsScreen(
                     }
                 }
                 val setLockScreenPlayer: (Boolean) -> Unit = { on ->
-                    when {
-                        !on -> AppSettings.setLockScreenPlayer(false)
-                        lockAccess -> AppSettings.setLockScreenPlayer(true)
-                        else -> {
-                            // One switch at a time (MIUI has two after the overlay): each
-                            // tap opens the next one still off.
-                            enableOnReturn = true
-                            LockScreenAccess.openNextMissing(context)
-                        }
+                    LockScreenAccess.requestEnabled(on, lockAccess, AppSettings::setLockScreenPlayer) {
+                        // One switch at a time (MIUI has two after the overlay): each
+                        // tap opens the next one still off.
+                        enableOnReturn = true
+                        LockScreenAccess.openNextMissing(context)
                     }
                 }
                 SettingsRow(

@@ -67,12 +67,12 @@ import org.jetbrains.compose.resources.vectorResource
 /**
  * The lock screen card's contents, drawn with the main player's own parts so
  * the two read as one design: its title and artist marquee in its type, its
- * star, transport glyphs (press motion included) and output glyph, its
+ * heart, transport glyphs (press motion included) and output glyph, its
  * scrubber, and its blend — secondary ink colour-dodged into whatever is
  * behind, so the cover's colour comes through the glyphs and the times.
  *
  * Laid out as Apple's lock screen card: credits on top, the scrubber with the
- * times either side, then the star, the transport and the output in one row.
+ * times either side, then the heart, the transport and the output in one row.
  */
 @Composable
 fun LockScreenNowPlaying(
@@ -207,7 +207,7 @@ private fun lockTime(ms: Long): String {
     return "%d:%02d".format(Locale.ROOT, total / 60, total % 60)
 }
 
-/** Star, previous, play/pause, next and output — the main player's glyphs, card-sized. */
+/** Like, previous, play/pause, next and output — the main player's glyphs, card-sized. */
 @Composable
 private fun LockTransport(
     isPlaying: Boolean,
@@ -240,7 +240,7 @@ private fun LockTransport(
         if (canLike) {
             // Dodged into the cover as the lyrics glyph is, outlined or filled.
             BottomGlyph(
-                icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
+                icon = if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
                 contentDescription = stringResource(if (liked) Res.string.remove_from_liked else Res.string.like),
                 onClick = onToggleLike,
                 haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,

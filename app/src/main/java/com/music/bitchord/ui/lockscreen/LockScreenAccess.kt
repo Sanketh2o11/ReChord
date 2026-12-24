@@ -36,8 +36,20 @@ internal object LockScreenAccess {
     /** Whether every switch the player needs is on. */
     fun granted(context: Context): Boolean = canDrawOverlays(context) && miuiAllows(context)
 
-    fun canDrawOverlays(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
+    /**
+     * Asked for on every Android version, although a background start only needs
+     * it from Android 10: the listener grants it before anything can cover the
+     * keyguard.
+     */
+    fun canDrawOverlays(context: Context): Boolean = Settings.canDrawOverlays(context)
+
+    /**
+     * The Settings switch. Off is always honoured; on takes effect only once
+     * [granted], and otherwise asks for the missing permission.
+     */
+    fun requestEnabled(on: Boolean, granted: Boolean, enable: (Boolean) -> Unit, ask: () -> Unit) {
+        if (!on || granted) enable(on) else ask()
+    }
 
     /** Opens the page for the first switch still off, so each tap moves one step along. */
     fun openNextMissing(context: Context) {
