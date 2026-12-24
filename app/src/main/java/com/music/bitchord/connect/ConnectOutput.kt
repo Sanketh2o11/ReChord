@@ -29,4 +29,5 @@ internal fun connectOutput(
 
 /** The watch's volume, 0..1, as told to a computer; [level] is (level, max), null until the watch says. */
 internal fun watchVolumeForPc(level: Pair<Int, Int>?, lastSent: Float?, phone: Float): Float =
-    level?.let { (at, max) -> at.toFloat() / max } ?: 0f
+    // Unknown is not silent: the slider stays where it was.
+    level?.let { (at, max) -> at.toFloat() / max } ?: lastSent ?: phone

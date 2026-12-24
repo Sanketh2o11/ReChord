@@ -1020,7 +1020,7 @@ object LanConnect {
 
     private fun outputVolume(output: ConnectOutput): Float = when (output.volumeOf) {
         ConnectOutput.CAST -> CastController.volume.value
-        ConnectOutput.WATCH -> WearBridge.watchOutput.value.volume
+        ConnectOutput.WATCH -> watchVolumeForPc(WearBridge.watchLevel(), lastSent?.volume, localVolume())
         else -> localVolume()
     }
 

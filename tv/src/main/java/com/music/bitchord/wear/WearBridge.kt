@@ -39,6 +39,8 @@ object WearBridge {
 
     fun releaseSpeaker() = Unit
 
+    internal fun watchLevel(): Pair<Int, Int>? = null
+
     val watchOutput: StateFlow<WatchOutputState> = MutableStateFlow(WatchOutputState())
 
     @Suppress("UNUSED_PARAMETER")

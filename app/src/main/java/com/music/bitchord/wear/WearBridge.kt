@@ -295,6 +295,9 @@ object WearBridge {
         speaker?.setVolume(fraction)
     }
 
+    /** The watch's volume as (level, max) while it is the speaker and has said it. */
+    internal fun watchLevel(): Pair<Int, Int>? = speaker?.watchVolume
+
     internal fun onSpeakerChanged(speaker: WatchSpeaker) {
         val volume = speaker.watchVolume?.let { (level, max) -> level.toFloat() / max } ?: 0f
         _watchOutput.update { it.copy(active = speaker.active, volume = volume) }
