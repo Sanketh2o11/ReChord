@@ -117,6 +117,8 @@ class CastPlayback(
     /** Queue-only loads must not let an old receiver frame seek the phone back. */
     private var queueRestoreExpectedMediaId: String? = null
     private var queueRestoreLoadAccepted = false
+    /** The load whose failure has been said; the receiver goes on repeating its error. */
+    private var failedGeneration = -1
     private var loadJob: Job? = null
     private var reconcileJob: Job? = null
     private var reconcileAgain = false
@@ -453,7 +455,7 @@ class CastPlayback(
                 if (!loading && status.idleReason == MediaStatus.IDLE_REASON_FINISHED) {
                     wantsPlay = false
                     onReceiverFinished()
-                } else if (status.idleReason == MediaStatus.IDLE_REASON_ERROR) {
+                } else if (status.idleReason == MediaStatus.IDLE_REASON_ERROR && failedGeneration != loadGeneration) {
                     wantsPlay = false
                     loading = false
                     say(R.string.cast_track_unsupported)
@@ -477,6 +479,17 @@ class CastPlayback(
     /** The load being waited for did not work out: nothing more is expected of it. */
     private fun dropExpectation() {
         queueRestoreExpectedMediaId = null
+        failedGeneration = loadGeneration
+    }
+
+    /**
+     * A queue load that never reached the receiver leaves it on the old song,
+     * whose reports would say "playing" again under the new one: stop it.
+     */
+    private fun stopExpectedLoad(remote: RemoteMediaClient) {
+        if (queueRestoreExpectedMediaId == null) return
+        dropExpectation()
+        remote.stop()
     }
 
     /** The receiver played its last queued track to the end. */
@@ -517,6 +530,8 @@ class CastPlayback(
                 throw e
             } catch (t: Throwable) {
                 Log.e(TAG, "load threw", t)
+                if (generation != loadGeneration) return@launch
+                stopExpectedLoad(remote)
                 loading = false
                 wantsPlay = false
                 say(R.string.cast_connect_failed)
@@ -530,8 +545,9 @@ class CastPlayback(
             val queueItem = item?.let { buildQueueItem(it, play) }
             if (generation != loadGeneration || !active) return@run
             if (queueItem == null) {
-                // Nothing to play, so nothing to wait for. The receiver is left
-                // as it was; only the phone's idea of it is corrected.
+                // Nothing to play, so nothing to wait for. Outside a queue load
+                // the receiver is left as it was.
+                stopExpectedLoad(remote)
                 loading = false
                 wantsPlay = false
                 if (item != null) say(R.string.cast_track_unsupported)
@@ -555,6 +571,7 @@ class CastPlayback(
             if (generation != loadGeneration || !active) return@run
             if (!result.status.isSuccess) {
                 Log.w(TAG, "load failed: ${result.status.statusCode}")
+                stopExpectedLoad(remote)
                 loading = false
                 wantsPlay = false
                 say(R.string.cast_track_unsupported)

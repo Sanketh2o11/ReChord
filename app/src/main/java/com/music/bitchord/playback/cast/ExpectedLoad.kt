@@ -8,4 +8,10 @@ internal fun expectedLoad(
     expected: String,
     remoteId: String?,
     idleWithError: Boolean,
-): ExpectedLoad = if (!accepted || remoteId != expected) ExpectedLoad.IGNORE else ExpectedLoad.CHECK_PLACE
+): ExpectedLoad = when {
+    // Before acceptance, whatever the receiver says is about the track before.
+    !accepted -> ExpectedLoad.IGNORE
+    idleWithError && (remoteId == null || remoteId == expected) -> ExpectedLoad.FAILED
+    remoteId != expected -> ExpectedLoad.IGNORE
+    else -> ExpectedLoad.CHECK_PLACE
+}
