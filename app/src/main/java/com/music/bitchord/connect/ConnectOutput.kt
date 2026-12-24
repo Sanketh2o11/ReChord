@@ -8,10 +8,10 @@ internal enum class ConnectOutput {
      * Whether the computer hears this phone's track, clock and queue. Not while
      * it is the speaker itself: the music is its own to report then.
      */
-    val reportsPlayback: Boolean get() = this == PHONE
+    val reportsPlayback: Boolean get() = this != PC
 
     /** Whose volume the computer sees and changes. */
-    val volumeOf: ConnectOutput get() = PHONE
+    val volumeOf: ConnectOutput get() = if (this == PC) PHONE else this
 }
 
 internal fun connectOutput(pcSpeaker: Boolean, casting: Boolean, watch: Boolean): ConnectOutput = when {

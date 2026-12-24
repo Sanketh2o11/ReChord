@@ -776,7 +776,7 @@ object LanConnect {
     /** A desktop acting as this phone's remote. */
     private fun receiveControl(control: Control) {
         if (control.action == "volume") {
-            control.volume?.let(::setLocalVolume)
+            control.volume?.let(::setOutputVolume)
             publishNow()
             return
         }
@@ -932,7 +932,8 @@ object LanConnect {
     private fun publish(force: Boolean, queue: Boolean = true) {
         val c = controller?.takeIf { it.isConnected } ?: return
         if (sessions.isEmpty()) return
-        val remote = speaker?.active == true || CastController.state.value.casting || WearBridge.watchOutput.value.active
+        val output = output()
+        val remote = !output.reportsPlayback
         val item = c.currentMediaItem
         val now = android.os.SystemClock.elapsedRealtime()
         val state = State(
@@ -943,10 +944,11 @@ object LanConnect {
             track = item?.toSong()?.toConnect(),
             positionMs = c.currentPosition.coerceAtLeast(0L),
             durationMs = c.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L,
-            volume = localVolume(),
+            volume = outputVolume(output),
             repeat = Repeat.fromPlayer(c.repeatMode),
             shuffle = QueueShuffle.enabled.value,
-            rate = c.playbackParameters.speed,
+            // A receiver keeps its own clock: this player's speed is not it.
+            rate = if (output == ConnectOutput.PHONE) c.playbackParameters.speed else 1f,
         )
         val previous = lastSent
         val expected = previous?.let {
@@ -983,6 +985,26 @@ object LanConnect {
             windowStart = start
             val queue = Queue(items.map { it.toSong().toConnect() }, current - start)
             sessions.values.forEach { it.send(queue) }
+        }
+    }
+
+    private fun output(): ConnectOutput = connectOutput(
+        pcSpeaker = speaker?.active == true,
+        casting = CastController.state.value.casting,
+        watch = WearBridge.watchOutput.value.active,
+    )
+
+    private fun outputVolume(output: ConnectOutput): Float = when (output.volumeOf) {
+        ConnectOutput.CAST -> CastController.volume.value
+        ConnectOutput.WATCH -> WearBridge.watchOutput.value.volume
+        else -> localVolume()
+    }
+
+    private fun setOutputVolume(fraction: Float) {
+        when (output().volumeOf) {
+            ConnectOutput.CAST -> CastController.setVolume(fraction.coerceIn(0f, 1f))
+            ConnectOutput.WATCH -> WearBridge.setWatchVolume(fraction.coerceIn(0f, 1f))
+            else -> setLocalVolume(fraction)
         }
     }
 
