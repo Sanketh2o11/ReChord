@@ -147,6 +147,21 @@ class SmartBufferDataSourceIntegrationTest {
     }
 
     @Test
+    fun `while the setting is off playback streams from upstream and files nothing`() {
+        start(64 * 1024)
+        val source = SmartTrackBuffer.DataSourceFactory(link.upstreamFactory, enabled = { false })
+            .createDataSource()
+
+        assertEquals(payload.size.toLong(), open(source, playbackUri("off")))
+        assertArrayEquals(payload, readUpTo(source, payload.size))
+        source.close()
+
+        assertEquals(1L, link.upstreamOpens.get())
+        assertEquals(payload.size.toLong(), link.upstreamBytes.get())
+        assertTrue(directory.walk().none { it.isFile })
+    }
+
+    @Test
     fun `a seek inside a partial copy is served from disk without upstream`() = runBlocking {
         start(600_000)
         val uri = playbackUri("seek-partial")
