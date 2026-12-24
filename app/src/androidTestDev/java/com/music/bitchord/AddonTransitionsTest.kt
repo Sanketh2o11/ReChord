@@ -1,9 +1,14 @@
 package com.music.bitchord
 
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +36,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +46,7 @@ class AddonTransitionsTest {
     @get:Rule val ui = createComposeRule()
     private val server = MockWebServer()
     private var cleanStart = false
+    private val savesOffMain = mutableListOf<String>()
     private val names = listOf("Fixture Alpha", "Fixture Beta")
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun addons() = SourceRegistry.configs.value.filter { it.kind.isUserAdded }
@@ -76,35 +83,45 @@ class AddonTransitionsTest {
 
     // Mirror MainActivity's sibling dialog and deletion callback without starting playback.
     private fun showSources() {
-        ui.setContent {
-            val haze = remember { HazeState() }
-            val scope = rememberCoroutineScope()
-            var editing by remember { mutableStateOf<SourceConfig?>(null) }
-            MaterialTheme {
-                Box(Modifier.hazeSource(haze)) {
-                    SourcesScreen(
-                        contentPadding = PaddingValues(0.dp),
-                        onEditSource = { editing = it },
-                        onChooseSourceQuality = {},
-                        onEditSourceProxy = {},
-                        onEditWebDav = {},
-                        onEditSmb = {},
-                        onConfirmJioSaavn = {},
-                    )
-                }
-                editing?.let { config ->
-                    SourceEditorAlert(
-                        hazeState = haze,
-                        config = config,
-                        onDismiss = { editing = null },
-                        onSaved = { editing = null },
-                        onDelete = {
-                            SourceRegistry.remove(config.id)
-                            editing = null
-                        },
-                        scope = scope,
-                    )
-                }
+        ui.setContent { Sources() }
+    }
+
+    @Composable
+    private fun Sources() {
+        val haze = remember { HazeState() }
+        val scope = rememberCoroutineScope()
+        var editing by remember { mutableStateOf<SourceConfig?>(null) }
+        MaterialTheme {
+            Box(Modifier.hazeSource(haze)) {
+                SourcesScreen(
+                    contentPadding = PaddingValues(0.dp),
+                    onEditSource = { editing = it },
+                    onChooseSourceQuality = {},
+                    onEditSourceProxy = {},
+                    onEditWebDav = {},
+                    onEditSmb = {},
+                    onConfirmJioSaavn = {},
+                )
+            }
+            editing?.let { config ->
+                SourceEditorAlert(
+                    hazeState = haze,
+                    config = config,
+                    onDismiss = { editing = null },
+                    onSaved = {
+                        if (Looper.myLooper() != Looper.getMainLooper()) {
+                            val thread = Thread.currentThread().name
+                            Log.w("AddonTransitions", "Save finished off the main thread: $thread")
+                            synchronized(savesOffMain) { savesOffMain.add(thread) }
+                        }
+                        editing = null
+                    },
+                    onDelete = {
+                        SourceRegistry.remove(config.id)
+                        editing = null
+                    },
+                    scope = scope,
+                )
             }
         }
     }
@@ -124,6 +141,39 @@ class AddonTransitionsTest {
     @Test
     fun saveTwoThenRemoveBoth() {
         showSources()
+        saveTwo()
+        removeBoth()
+    }
+
+    /** The app's UI dispatcher always resumes a save on the main thread. The test must too. */
+    @Test
+    fun saveFinishesOnTheMainThread() {
+        showSources()
+        saveTwo()
+        assertEquals(emptyList<String>(), synchronized(savesOffMain) { savesOffMain.toList() })
+    }
+
+    /**
+     * Repeats the intermittent teardown crash's flow. Replacing the key disposes the whole screen's
+     * slot groups after each round, instead of only once when the activity is destroyed.
+     */
+    @Test
+    fun saveTwoThenRemoveBothRepeatedly() {
+        var generation by mutableStateOf(0)
+        ui.setContent { key(generation) { Sources() } }
+        val deadline = SystemClock.elapsedRealtime() + 150_000
+        var rounds = 0
+        while (rounds < 60 && SystemClock.elapsedRealtime() < deadline) {
+            saveTwo()
+            removeBoth()
+            ui.runOnUiThread { generation++ }
+            ui.waitForIdle()
+            rounds++
+            Log.i("AddonTransitions", "Finished round $rounds")
+        }
+    }
+
+    private fun saveTwo() {
         assertRows(0)
         for (index in names.indices) {
             ui.onNodeWithText(context.getString(R.string.add_addon)).performScrollTo().performClick()
@@ -131,7 +181,6 @@ class AddonTransitionsTest {
             ui.onNodeWithText(context.getString(R.string.save)).performClick()
             assertRows(index + 1)
         }
-        removeBoth()
     }
 
     @Test
