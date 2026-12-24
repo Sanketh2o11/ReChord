@@ -7725,7 +7725,11 @@ class PlaybackService : MediaLibraryService() {
      * player. Both end in [onTrackBecameCurrent], which comes back here.
      */
     private fun convertVideosAround(exoPlayer: ExoPlayer) {
-        if (!MusicOnlyPlayback.isActive()) return
+        if (!shouldReplaceMusicVideos(
+                settingActive = MusicOnlyPlayback.isActive(),
+                followingPeer = com.music.bitchord.connect.LanConnect.followingPeer,
+            )
+        ) return
         if (crossfade?.isTransitioning() == true || versionSwapJob?.isActive == true) return
         val rows = listOf(exoPlayer.currentMediaItemIndex, exoPlayer.nextMediaItemIndex)
             .filter { it in 0 until exoPlayer.mediaItemCount }
@@ -12529,6 +12533,10 @@ internal fun safeCurrentIndex(current: Int, count: Int): Int =
 
 /** Version swaps are local-only; a remote speaker would be left playing the old cut. */
 internal fun shouldDeferVersionSwap(remoteSpeakerActive: Boolean): Boolean = remoteSpeakerActive
+
+/** Whether "Replace music videos with tracks" may rewrite queue rows now. */
+internal fun shouldReplaceMusicVideos(settingActive: Boolean, followingPeer: Boolean): Boolean =
+    settingActive
 
 /** Releases old focus owners before starting the replacement player. */
 internal fun retireThenStart(oldActive: ExoPlayer, oldSpare: ExoPlayer, newActive: ExoPlayer, playWhenReady: Boolean) {
