@@ -215,6 +215,7 @@ object LanConnect {
     fun createSpeaker(
         localPlayer: () -> ExoPlayer?,
         onChanged: () -> Unit,
+        onFollowChanged: (Boolean) -> Unit,
     ): RemoteSpeaker = PcSpeaker(
         localPlayer = localPlayer,
         send = { peer, message -> sessions[peer]?.send(message) != null },
@@ -228,10 +229,14 @@ object LanConnect {
             _speakerVolume.value = active?.let { it.deviceVolume / 100f }
             onChanged()
         },
+        onFollowChanged = onFollowChanged,
     ).also { speaker = it }
 
+    /** The queue on the phone's player is a desktop's own, only being followed. */
+    val followingPeer: Boolean get() = speaker?.following == true
+
     fun releaseSpeaker() {
-        speaker?.takeIf { it.active }?.stop(resumeHere = false)
+        speaker?.takeIf { it.active }?.stop(resumeHere = false, PcSpeaker.StopReason.ENDED)
         speaker = null
         _speakerPeer.value = null
         _speakerVolume.value = null
@@ -268,8 +273,7 @@ object LanConnect {
         val peer = _peers.value.firstOrNull { it.id == id } ?: return
         val state = peer.state?.takeIf { it.active && it.playing } ?: return
         if (speaker?.active == true) return
-        if (CastController.state.value.casting || WearBridge.watchOutput.value.active) return
-        if (com.music.bitchord.data.listentogether.ListenTogether.state.value.inParty) return
+        if (outputTaken()) return
         val s = speaker
         if (s == null) {
             // Nothing has played here yet: wake the playback service, and
@@ -278,13 +282,19 @@ object LanConnect {
                 main.post {
                     val now = _peers.value.firstOrNull { it.id == id }
                     val st = now?.state?.takeIf { it.active && it.playing } ?: return@post
-                    if (speaker?.active != true) speaker?.attach(id, st, now.queue)
+                    // Cast, the watch or a party may have started while waking.
+                    if (speaker?.active != true && !outputTaken()) speaker?.attach(id, st, now.queue)
                 }
             }
             return
         }
         s.attach(id, state, peer.queue)
     }
+
+    /** Cast, the watch or a party has the music: a desktop is not followed then. */
+    private fun outputTaken(): Boolean =
+        CastController.state.value.casting || WearBridge.watchOutput.value.active ||
+            com.music.bitchord.data.listentogether.ListenTogether.state.value.inParty
 
     /** Take the music back from the desktop onto this phone. */
     fun leavePeer(resumeHere: Boolean = true) {
@@ -467,7 +477,7 @@ object LanConnect {
         val s = server
         server = null
         scope.launch { s?.stop(500, 1500) }
-        main.post { leavePeer(resumeHere = false) }
+        main.post { speaker?.takeIf { it.active }?.stop(resumeHere = false, PcSpeaker.StopReason.ENDED) }
     }
 
     private fun registerNsd() {
@@ -740,7 +750,7 @@ object LanConnect {
 
     /** A desktop handing its music to this phone. */
     private fun receiveLoad(from: String, load: Load) {
-        if (speaker?.active == true) speaker?.stop(resumeHere = false)
+        speaker?.takeIf { it.active }?.onPeerLoad()
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
         if (WearBridge.watchOutput.value.active) WearBridge.leaveWatchOutput()
         val songs = load.tracks.map { it.toSong() }

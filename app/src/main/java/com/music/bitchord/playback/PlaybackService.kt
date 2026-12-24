@@ -1086,7 +1086,19 @@ class PlaybackService : MediaLibraryService() {
      * model again, over BitChord Connect. See [com.music.bitchord.connect.PcSpeaker].
      */
     private val pcSpeaker by lazy {
-        com.music.bitchord.connect.LanConnect.createSpeaker(localPlayer = { player }, onChanged = { publishWidgetState() })
+        com.music.bitchord.connect.LanConnect.createSpeaker(
+            localPlayer = { player },
+            onChanged = { publishWidgetState() },
+            onFollowChanged = { following ->
+                // An old context must not top up a desktop's queue; and what is
+                // on the player once following ends is the queue to keep.
+                if (following) {
+                    if (boundedContextWindow != null) clearBoundedContext()
+                } else {
+                    player?.let(::saveQueueSnapshot)
+                }
+            },
+        )
     }
 
     /** Every remote speaker, as the one the session player reports. */
@@ -1567,6 +1579,8 @@ class PlaybackService : MediaLibraryService() {
             // back off is left with a queue that simply stops after the playing
             // track.
             when {
+                // A followed desktop's queue is left as it is.
+                com.music.bitchord.connect.LanConnect.followingPeer -> Unit
                 repeatMode == Player.REPEAT_MODE_ALL -> {
                     stashAutoplayTracks()
                     // A bounded context may retain physical history before its
@@ -4395,6 +4409,8 @@ class PlaybackService : MediaLibraryService() {
     private fun loadAutoplayForCurrentTrack() {
         val exoPlayer = player ?: return
         if (isQueueUndoRestoring(exoPlayer)) return
+        // A desktop's own queue is its own AutoPlay's to extend.
+        if (com.music.bitchord.connect.LanConnect.followingPeer) return
         val party = ListenTogether.state.value
         if (!autoplayEnabled(party) ||
             exoPlayer.repeatMode == Player.REPEAT_MODE_ALL ||
@@ -4460,6 +4476,11 @@ class PlaybackService : MediaLibraryService() {
                 }
                 val latestPlayer = player ?: return@launch
                 val latestParty = ListenTogether.state.value
+                // Following may have started while the request was out.
+                if (com.music.bitchord.connect.LanConnect.followingPeer) {
+                    autoplaySeed = null
+                    return@launch
+                }
                 if (!autoplayEnabled(latestParty) ||
                     latestPlayer.repeatMode == Player.REPEAT_MODE_ALL ||
                     latestPlayer.currentMediaItem?.mediaId != current.videoId ||
@@ -4956,7 +4977,10 @@ class PlaybackService : MediaLibraryService() {
         // it onto the standby player, so letting completed entries accumulate
         // made every one of those paths progressively more expensive.
         val expiredHistory = queueHistoryTrimCount(exoPlayer.currentMediaItemIndex)
-        if (expiredHistory > 0 && !isQueueUndoRestoring(exoPlayer)) {
+        // Nor is a followed desktop's history trimmed: the trim would be sent to it.
+        if (expiredHistory > 0 && !isQueueUndoRestoring(exoPlayer) &&
+            !com.music.bitchord.connect.LanConnect.followingPeer
+        ) {
             if (boundedContextWindow != null) {
                 // In bounded mode the logical QueueWindow owns repeat/cycle
                 // state. The player timeline only retains the recent history;
@@ -7641,6 +7665,8 @@ class PlaybackService : MediaLibraryService() {
     /** Serialize only the bounded window needed for a future cold-start resume. */
     private fun saveQueueSnapshot(player: ExoPlayer) {
         if (ListenTogether.state.value.inParty) return
+        // The saved queue stays the phone's own while a desktop's is followed.
+        if (com.music.bitchord.connect.LanConnect.followingPeer) return
         if (player.mediaItemCount == 0) {
             persistedQueueStart = 0
             LastPlayed.clear()
@@ -7661,6 +7687,7 @@ class PlaybackService : MediaLibraryService() {
     /** Make the newly installed radio queue the durable cold-start boundary. */
     private fun saveQueueSnapshotImmediately(player: ExoPlayer) {
         if (ListenTogether.state.value.inParty) return
+        if (com.music.bitchord.connect.LanConnect.followingPeer) return
         if (player.mediaItemCount == 0) {
             persistedQueueStart = 0
             LastPlayed.clearImmediately()
@@ -7723,6 +7750,7 @@ class PlaybackService : MediaLibraryService() {
     /** Persist index and position without touching or serializing queue contents. */
     private fun savePlaybackState(player: ExoPlayer) {
         if (player.mediaItemCount == 0) return
+        if (com.music.bitchord.connect.LanConnect.followingPeer) return
         if (boundedContextWindow != null && !ListenTogether.state.value.inParty) {
             BoundedContextPersistence.savePlaybackState(
                 currentEntryId = player.currentMediaItem?.queueEntryId,

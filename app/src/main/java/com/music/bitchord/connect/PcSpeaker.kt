@@ -35,7 +35,44 @@ internal class PcSpeaker(
     /** Tell the listener the track can't play on the desktop. */
     private val notPortable: (peer: String) -> Unit,
     private val onChanged: () -> Unit,
+    /** [following] is about to start (the queue not yet swapped), or has just ended. */
+    private val onFollowChanged: (Boolean) -> Unit = {},
 ) : RemoteSpeaker {
+
+    /** Why the phone stops being the desktop's remote; decides what the desktop is told. */
+    enum class StopReason {
+        /** The listener picked another output: the music moves with them. */
+        TAKEN_BACK,
+        /** This side went away (service, Connect, the link): a followed desktop is left alone. */
+        ENDED,
+        /** The desktop handed its music to this phone: nothing goes back to it. */
+        HANDED_OVER,
+    }
+
+    /**
+     * The music is the desktop's own, only followed: true from [attach] until
+     * this phone sends music of its own with a [Load], or stops.
+     */
+    var following = false
+        private set
+
+    /** What the phone had paused before it started following. */
+    private class Paused(
+        val items: List<MediaItem>,
+        val index: Int,
+        val positionMs: Long,
+        val repeatMode: Int,
+        val prepared: Boolean,
+    )
+
+    private var paused: Paused? = null
+
+    /** The phone's shuffle flag as last seen while following, and whether the listener has changed it. */
+    private var seenShuffle = false
+    private var shuffleTapped = false
+
+    /** The desktop's queue is being put on the phone's player: not an edit to send back. */
+    private var adopting = false
 
     override var sink: CastSink? = null
 
@@ -126,6 +163,18 @@ internal class PcSpeaker(
             ?.takeIf { it.tracks.getOrNull(it.index)?.id == track.id }
             ?.let { it.tracks to it.index }
             ?: (listOf(track) to 0)
+        paused = Paused(
+            items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) },
+            index = player.currentMediaItemIndex,
+            positionMs = player.currentPosition.coerceAtLeast(0L),
+            repeatMode = player.repeatMode,
+            prepared = player.playbackState != Player.STATE_IDLE,
+        )
+        // Before the swap: the service must not treat the desktop's queue as the phone's.
+        following = true
+        seenShuffle = QueueShuffle.enabled.value
+        shuffleTapped = false
+        onFollowChanged(true)
         // Set while still inactive, so this queue swap isn't taken for the
         // listener picking something to send to the desktop.
         player.pause()
@@ -146,34 +195,58 @@ internal class PcSpeaker(
         changed()
     }
 
-    /** Hands the music back to the phone at the desktop's place; [resumeHere] plays on here. */
-    fun stop(resumeHere: Boolean) {
+    /**
+     * Hands the music back to the phone at the desktop's place; [resumeHere] plays on here.
+     * Music only [following] moves here just when [reason] is [StopReason.TAKEN_BACK];
+     * otherwise the desktop keeps it and the phone gets its own paused queue back.
+     */
+    fun stop(resumeHere: Boolean, reason: StopReason = StopReason.TAKEN_BACK) {
         if (!active) return
         val peer = peerId
         val s = status
         val wasPlaying = wantsPlay
         val position = positionMs
-        if (peer != null) {
+        val wasFollowing = following
+        val own = paused?.takeIf { wasFollowing && reason == StopReason.ENDED }
+        val tell = reason != StopReason.HANDED_OVER && !(wasFollowing && reason == StopReason.ENDED)
+        if (peer != null && tell) {
             // Paused first: the desktop stops on a Release only for music this
             // phone sent it, not for its own that this phone took up.
             send(peer, Control("pause"))
             send(peer, Release(stop = true))
         }
         active = false
+        following = false
+        paused = null
         peerId = null
         status = null
         loading = false
         sentIds = emptyList()
         peerQueue = null
         localPlayer()?.let { player ->
-            val index = s?.track?.id?.let { indexOf(player, it) }
-            if (index != null) player.seekTo(index, position) else player.seekTo(position)
-            if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare()
-            if (resumeHere && wasPlaying) player.play()
+            if (own != null) {
+                restore(player, own)
+            } else {
+                val index = s?.track?.id?.let { indexOf(player, it) }
+                if (index != null) player.seekTo(index, position) else player.seekTo(position)
+                if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare()
+                if (resumeHere && wasPlaying) player.play()
+            }
         }
         wantsPlay = false
+        if (wasFollowing) onFollowChanged(false)
         sink?.onRemoteRouteChanged()
         changed()
+    }
+
+    private fun restore(player: ExoPlayer, own: Paused) {
+        player.repeatMode = own.repeatMode
+        if (own.items.isEmpty()) {
+            player.clearMediaItems()
+            return
+        }
+        player.setMediaItems(own.items, own.index.coerceIn(own.items.indices), own.positionMs)
+        if (own.prepared) player.prepare()
     }
 
     /** The desktop left the network: the music stays where it is, and this phone stops being its remote. */
@@ -182,7 +255,12 @@ internal class PcSpeaker(
         // It is not told (it can't be), and the phone does not start playing:
         // the desktop may well still be playing, out of reach.
         peerId = null
-        stop(resumeHere = false)
+        stop(resumeHere = false, StopReason.ENDED)
+    }
+
+    /** A desktop is handing its music to this phone. A followed one is let go of silently. */
+    fun onPeerLoad() {
+        stop(resumeHere = false, if (following) StopReason.HANDED_OVER else StopReason.TAKEN_BACK)
     }
 
     // ---- transport ------------------------------------------------------------------
@@ -230,10 +308,11 @@ internal class PcSpeaker(
     // ---- the phone's player moved ------------------------------------------------------
 
     override fun onLocalTransition(item: MediaItem?, reason: Int) {
-        if (!active || item == null) return
+        if (!active || item == null || (adopting && following)) return
         if (item.mediaId == status?.track?.id && !loading) {
-            // The desktop moved first; this is the phone catching up.
-            sendQueue()
+            // The desktop moved first; this is the phone catching up. A followed
+            // desktop's queue is its own: moving along it sends nothing.
+            if (following && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) rememberQueue() else sendQueue()
             return
         }
         val player = localPlayer() ?: return
@@ -258,10 +337,12 @@ internal class PcSpeaker(
     }
 
     override fun onLocalQueueChanged() {
-        if (!active) return
+        if (!active || (adopting && following)) return
         // Shuffle pressed here: the desktop shows it, and the new order follows as a Queue.
+        // Following, the flags may differ with nothing pressed, and then stay as they are.
+        noteShuffleTap()
         val shuffle = QueueShuffle.enabled.value
-        if (status != null && status?.shuffle != shuffle && !loading) {
+        if ((!following || shuffleTapped) && status != null && status?.shuffle != shuffle && !loading) {
             status = status?.copy(shuffle = shuffle)
             control(Control("shuffle", shuffle = shuffle))
         }
@@ -323,7 +404,8 @@ internal class PcSpeaker(
         // The desk's button follows the phone's flag; only once they have
         // disagreed for a while, since a toggle in flight disagrees briefly.
         val now = SystemClock.elapsedRealtime()
-        if (!loading && state.shuffle != QueueShuffle.enabled.value) {
+        noteShuffleTap()
+        if (!loading && (!following || shuffleTapped) && state.shuffle != QueueShuffle.enabled.value) {
             if (shuffleMismatchSince == 0L) {
                 shuffleMismatchSince = now
             } else if (now - shuffleMismatchSince > SETTINGS_GRACE_MS) {
@@ -368,8 +450,10 @@ internal class PcSpeaker(
     /** An edit made at the desk: its upcoming tracks become the phone's, the playing one and history kept. */
     private fun adoptPeerUpcoming(player: ExoPlayer, current: Int, queue: Queue) {
         val items = queue.tracks.drop(queue.index + 1).map { it.toSong().toMediaItem() }
+        adopting = true
         player.replaceMediaItems(current + 1, player.mediaItemCount, items)
-        sentIds = window(player).let { (tracks, index) -> tracks.map { it.id } + "@$index" }
+        adopting = false
+        rememberQueue()
     }
 
     fun onError(error: ConnectError) {
@@ -385,7 +469,9 @@ internal class PcSpeaker(
         val queue = peerQueue ?: return
         if (queue.tracks.isEmpty()) return
         val items = queue.tracks.map { it.toSong().toMediaItem() }
+        adopting = true
         player.setMediaItems(items, queue.index.coerceIn(items.indices), 0L)
+        adopting = false
         sentIds = queue.tracks.map { it.id } + "@${queue.index}"
     }
 
@@ -395,6 +481,12 @@ internal class PcSpeaker(
         val peer = peerId ?: return
         val (tracks, index) = window(player)
         if (tracks.isEmpty() || index < 0) return
+        if (following) {
+            // The phone's own music from here on.
+            following = false
+            paused = null
+            onFollowChanged(false)
+        }
         wantsPlay = play
         loading = true
         requestedPositionMs = positionMs
@@ -425,9 +517,23 @@ internal class PcSpeaker(
         send(peer, Queue(tracks, index))
     }
 
+    /** The phone's queue now matches the desktop's: nothing to send. */
+    private fun rememberQueue() {
+        val (tracks, index) = window(localPlayer() ?: return)
+        sentIds = tracks.map { it.id } + "@$index"
+    }
+
+    private fun noteShuffleTap() {
+        val shuffle = QueueShuffle.enabled.value
+        if (following && shuffle != seenShuffle) {
+            seenShuffle = shuffle
+            shuffleTapped = true
+        }
+    }
+
     private fun control(control: Control) {
         val peer = peerId ?: return
-        if (!send(peer, control)) stop(resumeHere = false)
+        if (!send(peer, control)) stop(resumeHere = false, StopReason.ENDED)
         changed()
     }
 
