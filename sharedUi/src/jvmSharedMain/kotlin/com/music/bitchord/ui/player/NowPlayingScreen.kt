@@ -2822,6 +2822,11 @@ fun NowPlayingScreen(
                                     // when the sleeve runs under both.
                                     .padding(overlayPadding)
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
+                                    // Alpha alone would leave "Change" and the best
+                                    // part pill tappable while the queue or lyrics
+                                    // are up, so they are moved out of reach too,
+                                    // without losing what the pill remembers.
+                                    .offset { if (panelOpen) IntOffset(100_000, 0) else IntOffset.Zero }
                                     // Faded with the player rather than flown with
                                     // the sleeve: the cover in the bar has none.
                                     .graphicsLayer { alpha = if (panelOpen) 0f else dockFade() },
