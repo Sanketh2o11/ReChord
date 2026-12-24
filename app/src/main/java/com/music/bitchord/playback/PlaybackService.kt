@@ -2840,7 +2840,13 @@ class PlaybackService : MediaLibraryService() {
             // Buffering counts as playing: the listener asked for sound. A
             // paused track counts too, if the listener asked for that.
             val playing = player?.let {
-                it.mediaItemCount > 0 && (it.playWhenReady || AppSettings.lockScreenWhenPaused.value)
+                com.music.bitchord.ui.lockscreen.LockScreenController.hasTrackToShow(
+                    hasItem = it.mediaItemCount > 0,
+                    playWhenReady = it.playWhenReady,
+                    heldByAudioFocus = it.playbackSuppressionReason ==
+                        Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,
+                    showWhenPaused = AppSettings.lockScreenWhenPaused.value,
+                )
             } == true
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> com.music.bitchord.ui.lockscreen.LockScreenController.onScreenOff(context, playing)

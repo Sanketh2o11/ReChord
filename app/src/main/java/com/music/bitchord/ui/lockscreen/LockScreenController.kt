@@ -3,6 +3,8 @@ package com.music.bitchord.ui.lockscreen
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.util.Log
 import com.music.bitchord.data.settings.AppSettings
 
@@ -39,7 +41,36 @@ internal object LockScreenController {
     var lyricsOpen: Boolean = false
 
     private fun wanted(context: Context): Boolean =
-        AppSettings.lockScreenPlayer.value && LockScreenAccess.granted(context)
+        AppSettings.lockScreenPlayer.value && LockScreenAccess.granted(context) && !interrupted(context)
+
+    /**
+     * Whether a call or an alarm has the phone, which the player must never
+     * cover. Read off the audio system, so it needs no permission.
+     */
+    fun interrupted(context: Context): Boolean {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        return interrupted(audio.mode, audio.activePlaybackConfigurations.map { it.audioAttributes.usage })
+    }
+
+    /**
+     * Any mode but normal is a ringing or ongoing call. An alarm leaves the mode
+     * alone, and may only duck the music, so what is sounding is checked too.
+     */
+    fun interrupted(audioMode: Int, activeUsages: List<Int>): Boolean =
+        audioMode != AudioManager.MODE_NORMAL || activeUsages.any {
+            it == AudioAttributes.USAGE_ALARM || it == AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+        }
+
+    /**
+     * Whether there is a track to put up. Music held back by lost audio focus
+     * still has [playWhenReady], but something else has the phone.
+     */
+    fun hasTrackToShow(
+        hasItem: Boolean,
+        playWhenReady: Boolean,
+        heldByAudioFocus: Boolean,
+        showWhenPaused: Boolean,
+    ): Boolean = hasItem && !heldByAudioFocus && (playWhenReady || showWhenPaused)
 
     fun onScreenOff(context: Context, playing: Boolean) {
         dismissedWhileLocked = false

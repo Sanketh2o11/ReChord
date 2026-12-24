@@ -29,8 +29,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.theme.BitChordTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The lock screen player's window: drawn over the keyguard
@@ -42,6 +45,10 @@ import com.music.bitchord.ui.theme.BitChordTheme
  * system lock screen back on top for the rest of this lock.
  */
 class LockScreenActivity : ComponentActivity() {
+
+    private companion object {
+        const val INTERRUPTION_POLL_MS = 500L
+    }
 
     /** Bumped when an unlock that was asked for is called off, so the player settles back down. */
     private var unlockCancels by mutableIntStateOf(0)
@@ -99,6 +106,12 @@ class LockScreenActivity : ComponentActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         receiverRegistered = true
+        // A call or alarm that arrives with the player up takes the screen. Polled:
+        // the mode listener needs Android 12, and alarms don't change the mode.
+        lifecycleScope.launch {
+            while (!LockScreenController.interrupted(this@LockScreenActivity)) delay(INTERRUPTION_POLL_MS)
+            finishQuietly()
+        }
         torchCamera = findTorchCamera()
         if (torchCamera != null) {
             cameraManager?.registerTorchCallback(torchCallback, Handler(Looper.getMainLooper()))
