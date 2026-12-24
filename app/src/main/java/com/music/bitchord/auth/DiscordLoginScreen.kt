@@ -292,9 +292,6 @@ fun DiscordLoginScreen(
                 loadUrl("https://discord.com/login")
             }
         },
-        // Removed from the screen is not stopped: a detached WebView keeps
-        // Discord's client running in the background for as long as it lives.
-        onRelease = { it.destroy() },
     )
 
     BackHandler(enabled = canGoBack) {
