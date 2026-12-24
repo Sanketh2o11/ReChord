@@ -1140,7 +1140,7 @@ internal class WatchSpeaker(
         }
         send(P.SPEAKER_LOAD, map.toByteArray())
         stalled = false
-        limit.start({ active && (loading || queueRestoreExpectedMediaId != null || status?.state == Player.STATE_BUFFERING) }, ::giveUp)
+        limit.start(item.mediaId, { active && (loading || queueRestoreExpectedMediaId != null || status?.state == Player.STATE_BUFFERING) }, ::giveUp)
         changed()
     }
 
