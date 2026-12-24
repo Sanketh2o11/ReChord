@@ -45,6 +45,9 @@ object CastController {
         val connecting: Boolean = false,
     ) {
         val casting: Boolean get() = connectedName != null
+
+        /** A receiver has the music, or is on its way to taking it. */
+        val claimed: Boolean get() = casting || connecting
     }
 
     private val _state = MutableStateFlow(State())
@@ -59,6 +62,7 @@ object CastController {
     private var selector: MediaRouteSelector? = null
     private var started = false
     private var playback: CastPlayback? = null
+    private val pick = PendingPick()
 
     /** The session whose volume is being followed, so it can be let go of. */
     private var watched: CastSession? = null
@@ -70,7 +74,10 @@ object CastController {
     }
 
     private val sessionListener = object : SessionManagerListener<CastSession> {
-        override fun onSessionStarting(session: CastSession) = update { it.copy(connecting = true) }
+        override fun onSessionStarting(session: CastSession) {
+            pick.starting()
+            update { it.copy(connecting = true) }
+        }
 
         override fun onSessionStarted(session: CastSession, sessionId: String) =
             began(session, resumed = false)
@@ -78,7 +85,7 @@ object CastController {
         override fun onSessionStartFailed(session: CastSession, error: Int) {
             Log.w(TAG, "session start failed: $error")
             update { it.copy(connecting = false) }
-            playback?.onConnectFailed()
+            if (pick.failed()) playback?.onConnectFailed()
         }
 
         override fun onSessionEnding(session: CastSession) {
@@ -92,14 +99,18 @@ object CastController {
             publishDevices()
         }
 
-        override fun onSessionResuming(session: CastSession, sessionId: String) =
+        override fun onSessionResuming(session: CastSession, sessionId: String) {
+            pick.starting()
             update { it.copy(connecting = true) }
+        }
 
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) =
             began(session, resumed = true)
 
-        override fun onSessionResumeFailed(session: CastSession, error: Int) =
+        override fun onSessionResumeFailed(session: CastSession, error: Int) {
+            pick.failed()
             update { it.copy(connecting = false) }
+        }
 
         // A dropped connection the framework is still trying to win back.
         // Nothing to do: the receiver keeps playing its queue meanwhile.
@@ -191,6 +202,7 @@ object CastController {
     fun connect(deviceId: String) {
         val router = router ?: return
         val route = router.routes.firstOrNull { it.id == deviceId } ?: return
+        pick.castPicked()
         update { it.copy(connecting = true) }
         router.selectRoute(route)
     }
@@ -201,7 +213,9 @@ object CastController {
      * [CastPlayback.onSessionEnded].
      */
     fun disconnect(resumeHere: Boolean) {
-        playback?.resumeHereOnEnd = resumeHere
+        pick.otherPicked()
+        // Only a session that has the music can hand it back here.
+        playback?.let { it.resumeHereOnEnd = resumeHere && it.active }
         castContext?.sessionManager?.endCurrentSession(true)
     }
 
@@ -217,6 +231,12 @@ object CastController {
     }
 
     private fun began(session: CastSession, resumed: Boolean) {
+        if (!pick.arrived()) {
+            // Another device was picked while this one was connecting.
+            update { it.copy(connecting = false) }
+            castContext?.sessionManager?.endCurrentSession(true)
+            return
+        }
         watch(session)
         update {
             it.copy(

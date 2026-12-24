@@ -197,7 +197,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun selectAudioOutput(id: Int?) {
         // Picking an output of this phone is picking this phone: the receiver
         // is let go of, and the music carries on here if it was playing.
-        if (CastController.state.value.casting) CastController.disconnect(resumeHere = true)
+        if (CastController.state.value.claimed) CastController.disconnect(resumeHere = true)
         AudioRouting.select(id)
         WearBridge.leaveWatchOutput()
         LanConnect.leavePeer(resumeHere = true)
@@ -230,7 +230,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun selectWatchOutput() {
         // One speaker at a time: a receiver lets go first, quietly, and the
         // watch picks the queue up from where the phone's player is.
-        if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
+        if (CastController.state.value.claimed) CastController.disconnect(resumeHere = false)
         LanConnect.leavePeer(resumeHere = false)
         WearBridge.selectWatchOutput()
     }

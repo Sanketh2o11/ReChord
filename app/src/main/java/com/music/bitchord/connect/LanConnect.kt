@@ -252,11 +252,15 @@ object LanConnect {
 
     /** The output drawer's row for a desktop. Main thread. */
     fun selectPeer(id: String) {
-        if (speaker?.peerId == id && speaker?.active == true) return
+        if (speaker?.peerId == id && speaker?.active == true) {
+            // Picked again over a receiver that is still connecting.
+            if (CastController.state.value.connecting) CastController.disconnect(resumeHere = false)
+            return
+        }
         // One speaker at a time: a receiver lets go first, and the desktop
         // picks the queue up from where it was, read before it does.
         val handoff = if (speaker != null) phoneReceivers?.handOff(::isPortable) else null
-        if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
+        if (CastController.state.value.claimed) CastController.disconnect(resumeHere = false)
         if (WearBridge.watchOutput.value.active) WearBridge.leaveWatchOutput()
         val s = speaker
         if (s == null) {
