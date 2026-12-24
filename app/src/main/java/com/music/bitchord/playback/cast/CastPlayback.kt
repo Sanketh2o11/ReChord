@@ -119,6 +119,8 @@ class CastPlayback(
     private var queueRestoreLoadAccepted = false
     /** The load whose failure has been said; the receiver goes on repeating its error. */
     private var failedGeneration = -1
+    /** Set when a queue load fails: the stop sent after it may not arrive either. */
+    private val leftover = LeftoverSong()
     private var loadJob: Job? = null
     private var reconcileJob: Job? = null
     private var reconcileAgain = false
@@ -131,7 +133,7 @@ class CastPlayback(
     private var endWasPlaying = false
 
     override val isPlaying: Boolean
-        get() = active && !loading && queueRestoreExpectedMediaId == null &&
+        get() = active && !loading && queueRestoreExpectedMediaId == null && !leftover.held &&
             client?.mediaStatus?.playerState == MediaStatus.PLAYER_STATE_PLAYING
 
     override val playWhenReady: Boolean get() = wantsPlay
@@ -155,7 +157,8 @@ class CastPlayback(
         get() {
             // Emptied by a failed load, its clock reads 0: the place asked for is still the place.
             val live = client?.takeIf {
-                !loading && queueRestoreExpectedMediaId == null && (finished || !receiverIdle)
+                !loading && queueRestoreExpectedMediaId == null && !leftover.held &&
+                    (finished || !receiverIdle)
             }?.approximateStreamPosition
             val asked = requestedPositionMs
             // A seek is asked of the receiver and answered a moment later; in
@@ -178,7 +181,7 @@ class CastPlayback(
 
     override fun play() {
         if (!active) return
-        if (playReloads(loading || queueRestoreExpectedMediaId != null, receiverIdle)) {
+        if (playReloads(loading || queueRestoreExpectedMediaId != null, receiverIdle || leftover.held)) {
             val at = if (finished) 0L else requestedPositionMs
             restoreQueueCurrent(localPlayer()?.currentMediaItem, at, playWhenReady = true)
             return
@@ -230,7 +233,7 @@ class CastPlayback(
     }
 
     override val mediaId: String?
-        get() = if (loading || queueRestoreExpectedMediaId != null) {
+        get() = if (loading || queueRestoreExpectedMediaId != null || leftover.held) {
             // The receiver still reports the track before.
             localPlayer()?.currentMediaItem?.mediaId
         } else {
@@ -317,7 +320,8 @@ class CastPlayback(
     fun onSessionEnded(error: Int) {
         if (!active) return
         // A queue load the receiver never took up: its end place is the old song's.
-        val unplayed = queueRestoreExpectedMediaId?.let { it.isNotEmpty() && it != endMediaId } == true
+        val unplayed = leftover.held ||
+            queueRestoreExpectedMediaId?.let { it.isNotEmpty() && it != endMediaId } == true
         val resume = resumeHereOnEnd && if (unplayed) wantsPlay else endWasPlaying
         resumeHereOnEnd = false
         release()
@@ -343,6 +347,7 @@ class CastPlayback(
     /** Lets go of the receiver without touching the phone's player. */
     fun release() {
         queueRestoreExpectedMediaId = null
+        leftover.clear()
         loadJob?.cancel()
         reconcileJob?.cancel()
         client?.unregisterCallback(callback)
@@ -362,14 +367,14 @@ class CastPlayback(
         queueRestoreExpectedMediaId = null
         if (!active || item == null) return
         val remote = client ?: return
-        if (item.mediaId == remoteMediaId()) {
+        if (!leftover.held && item.mediaId == remoteMediaId()) {
             // Already there: the receiver moved first and this is the phone
             // catching up, or a queue edit that left the playing track alone.
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) scheduleReconcile()
             return
         }
         val queued = remote.mediaStatus?.queueItems?.firstOrNull { it.mediaId() == item.mediaId }
-        if (queued != null && !loading) {
+        if (queued != null && !loading && !leftover.held) {
             // A track the receiver already holds is a jump, not a reload, and
             // the jump is instant.
             wantsPlay = true
@@ -408,6 +413,11 @@ class CastPlayback(
         val remote = client ?: return
         val status = remote.mediaStatus ?: return
         val state = status.playerState
+        val phoneId = localPlayer()?.currentMediaItem?.mediaId
+        if (leftover.stillThere(state == MediaStatus.PLAYER_STATE_IDLE, remoteMediaId(), phoneId)) {
+            remote.stop()
+            return
+        }
         queueRestoreExpectedMediaId?.let { expected ->
             if (expected.isEmpty()) {
                 // An explicit empty queue is a stop, never an automatic advance.
@@ -491,6 +501,7 @@ class CastPlayback(
     private fun stopExpectedLoad(remote: RemoteMediaClient) {
         if (queueRestoreExpectedMediaId == null) return
         dropExpectation()
+        leftover.loadFailed()
         remote.stop()
     }
 
@@ -518,6 +529,7 @@ class CastPlayback(
         val remote = client ?: return
         loadJob?.cancel()
         val generation = ++loadGeneration
+        leftover.clear()
         wantsPlay = play
         loading = true
         finished = false
