@@ -2245,6 +2245,7 @@ class PlaybackService : MediaLibraryService() {
                     ?.takeIf { it.url == resolvedUrl }
                     ?: QualityUpgrade.forcedStream(dataSpec.uri)
                         ?.takeIf { it.url == resolvedUrl }
+                val buffering = AppSettings.smartTrackBuffering.value
                 val previousResolved = SmartTrackBuffer.resolvedStreamOf(dataSpec.uri.toString())?.url
                 SmartTrackBuffer.recordResolvedStream(
                     playbackUri = dataSpec.uri.toString(),
@@ -2252,8 +2253,9 @@ class PlaybackService : MediaLibraryService() {
                     headers = resolved.httpRequestHeaders,
                     format = described?.format,
                     durationSec = described?.durationSec,
+                    enabled = buffering,
                 )
-                if (previousResolved != resolvedUrl) {
+                if (buffering && previousResolved != resolvedUrl) {
                     TrackLog.d(
                         "BitChord",
                         "smart buffer source: ${SmartBufferProtocol.describeUrl(dataSpec.uri.toString())} -> " +
@@ -5352,7 +5354,11 @@ class PlaybackService : MediaLibraryService() {
             fallbackStream(mediaId, uri)
         } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            TrackLog.w("BitChord", "fallback stream for $mediaId failed: ${e.message}", about = mediaId)
+            TrackLog.w(
+                "BitChord",
+                "fallback stream for $mediaId failed: ${SmartBufferProtocol.describeError(e.message)}",
+                about = mediaId,
+            )
             null
         }
         // The player may have opened its real stream while the fallback above
@@ -6707,6 +6713,7 @@ class PlaybackService : MediaLibraryService() {
         var audition: ExoPlayer? = null
         var rejected = false
         var waitingFor = "first_poll"
+        var floorBytes = MIN_PROVEN_LOAD_BYTES
         QualityUpgrade.beginAudition(mediaId)
         val warmedThrough = try {
             withContext(Dispatchers.IO) {
@@ -6761,6 +6768,7 @@ class PlaybackService : MediaLibraryService() {
                         }
                         is Audition.Waiting -> {
                             waitingFor = verdict.reason
+                            verdict.minBytes?.let { floorBytes = it }
                             delay(UPGRADE_PROVE_STEP_MS)
                         }
                     }
@@ -6775,7 +6783,7 @@ class PlaybackService : MediaLibraryService() {
                         "durationMs=${candidate.duration} bufferedToMs=${candidate.bufferedPosition} " +
                         "wantedThroughMs=${(player?.currentPosition ?: 0L) + UPGRADE_PREBUFFER_MS} " +
                         "sampleMime=${candidate.audioFormat?.sampleMimeType} " +
-                        "bytes=${meter.bytes.get()} minBytes=$MIN_PROVEN_LOAD_BYTES " +
+                        "bytes=${meter.bytes.get()} minBytes=$floorBytes " +
                         "error=${candidate.playerError?.errorCodeName ?: "none"}",
                     about = mediaId,
                 )
@@ -6830,7 +6838,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** How an audition in progress is coming along — see [auditionUpgrade]. */
     private sealed interface Audition {
-        class Waiting(val reason: String) : Audition
+        class Waiting(val reason: String, val minBytes: Long? = null) : Audition
 
         /** Good, and buffered through this position in the track. */
         class Ready(val bufferedTo: Long) : Audition
@@ -6903,20 +6911,13 @@ class PlaybackService : MediaLibraryService() {
         //   upgrade landing at 39889ms, past the 32496ms warmed for it
         // ```
         if (buffered >= wantedThrough || audition.bufferedPercentage >= 100) {
-            // Measured: "buffered through 23466ms" with 2.7kB actually cached, and the swap then looped.
-            // A short track (or the short tail left of one) can be wholly
-            // buffered in under a megabyte, and holding it to the full floor
-            // meant it could never finish upgrading. Fully buffered, the floor
-            // shrinks with what is left to play, at a bitrate no real stream
-            // falls below, so a few kilobytes claiming a whole song still wait.
-            val minBytes = if (audition.bufferedPercentage >= 100) {
-                val remainingMs = (length - (player?.currentPosition ?: 0L)).coerceAtLeast(0L)
-                (remainingMs * MIN_SHORT_TRACK_BYTES_PER_SECOND / 1000)
-                    .coerceIn(MIN_SHORT_TRACK_BYTES, MIN_PROVEN_LOAD_BYTES)
-            } else {
-                MIN_PROVEN_LOAD_BYTES
-            }
-            if (bytesLoaded < minBytes) return Audition.Waiting("transferred_bytes")
+            val minBytes = UpgradeProofFloor.minBytes(
+                fullyBuffered = audition.bufferedPercentage >= 100,
+                durationMs = length,
+                positionMs = player?.currentPosition ?: 0L,
+                fullFloorBytes = MIN_PROVEN_LOAD_BYTES,
+            )
+            if (bytesLoaded < minBytes) return Audition.Waiting("transferred_bytes", minBytes)
             return Audition.Ready(buffered)
         }
         return Audition.Waiting("buffer_coverage")
@@ -12656,10 +12657,6 @@ class PlaybackService : MediaLibraryService() {
 
         /** Loaded media bytes an audition needs before its buffered position is believed. */
         const val MIN_PROVEN_LOAD_BYTES = UPGRADE_HEADER_BYTES
-
-        /** The floor for a fully buffered short track: 32 kbps, below any real stream. */
-        const val MIN_SHORT_TRACK_BYTES_PER_SECOND = 4_000L
-        const val MIN_SHORT_TRACK_BYTES = 16L * 1024
 
         /**
          * Opening fetched after an upgrade so the track stays analysable. Four

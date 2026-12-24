@@ -1270,14 +1270,12 @@ class CrossfadeController(
         return null
     }
 
-    private fun sameAlbum(a: MediaItem, b: MediaItem): Boolean {
-        val albumA = a.mediaMetadata.albumTitle?.toString()?.trim().orEmpty()
-        val albumB = b.mediaMetadata.albumTitle?.toString()?.trim().orEmpty()
-        if (albumA.isEmpty() || !albumA.equals(albumB, ignoreCase = true)) return false
-        val artistA = (a.mediaMetadata.albumArtist ?: a.mediaMetadata.artist)?.toString()?.trim().orEmpty()
-        val artistB = (b.mediaMetadata.albumArtist ?: b.mediaMetadata.artist)?.toString()?.trim().orEmpty()
-        return artistA.equals(artistB, ignoreCase = true)
-    }
+    private fun sameAlbum(a: MediaItem, b: MediaItem): Boolean = isSameAlbumRun(
+        albumA = a.mediaMetadata.albumTitle?.toString(),
+        artistA = (a.mediaMetadata.albumArtist ?: a.mediaMetadata.artist)?.toString(),
+        albumB = b.mediaMetadata.albumTitle?.toString(),
+        artistB = (b.mediaMetadata.albumArtist ?: b.mediaMetadata.artist)?.toString(),
+    )
 
     /**
      * Queues the playing track and the one queued after it for analysis.

@@ -164,7 +164,7 @@ internal class HandoverEngine<T>(
             }
             return upstream.open(req.payload, req.position, req.length)
         } catch (e: Throwable) {
-            event("open at $position+${req.length}: upstream failed (${e.message})")
+            event("open at $position+${req.length}: upstream failed (${SmartBufferProtocol.describeError(e.message)})")
             // A range fetch can complete between the check and the failed open.
             if (buffer != null && canServe(buffer, position)) {
                 val openLength = localOpenLength(req, buffer, position)
@@ -220,7 +220,7 @@ internal class HandoverEngine<T>(
                         activateLocal(req, position, remaining)
                         continue
                     }
-                    event("upstream open at $position failed (${e.message}) with no local bytes")
+                    event("upstream open at $position failed (${SmartBufferProtocol.describeError(e.message)}) with no local bytes")
                     throw IOException("no buffered bytes at $position and upstream open failed", e)
                 }
                 activeChannel = upstream
@@ -275,7 +275,7 @@ internal class HandoverEngine<T>(
                     runCatching { previous?.close() }
                     activateLocal(req, position, bound - position)
                     onEvent(
-                        "reading ${req.playbackUri} from local buffer at byte $position",
+                        "reading ${SmartBufferProtocol.describeUrl(req.playbackUri)} from local buffer at byte $position",
                         mediaIdFrom(req.playbackUri),
                     )
                     continue
@@ -292,7 +292,7 @@ internal class HandoverEngine<T>(
             } catch (e: Throwable) {
                 if (e is IOException) {
                     if (localNow != null && canServe(localNow, position)) {
-                        event("upstream read failed at $position (${e.message}); handing over to local")
+                        event("upstream read failed at $position (${SmartBufferProtocol.describeError(e.message)}); handing over to local")
                         activeChannel = null
                         runCatching { upstream.close() }
                         activateLocal(req, position, bound - position)

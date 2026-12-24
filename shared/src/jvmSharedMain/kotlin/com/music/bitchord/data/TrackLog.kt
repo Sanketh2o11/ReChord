@@ -71,11 +71,13 @@ internal fun redactSensitive(message: String): String {
  */
 private val REDACTIONS = listOf(
     Regex(
-        """(?i)([?&](?:access_token|token|sig|lsig|signature|api_?key|key|auth|proof|cookie|pot|session|secret|code|password)=)[^&\s]+""",
+        """(?i)([?&](?:access_token|token|sig|lsig|signature|api_?key|key|auth|proof|cookie|pot|session|secret|code|password|policy|key-pair-id|hdnts|hdntl|hdnea|__token__|x-amz-signature|x-amz-credential|x-amz-security-token)=)[^&\s]+""",
     ),
     Regex("""(?i)(authorization:\s*(?:bearer|token|basic)\s+)[^\s,]+"""),
     Regex("""(?i)(x-bitchord-(?:token|proof):\s*)[^\s,]+"""),
     Regex("""(?i)((?:set-)?cookie:\s*)[^\r\n]+"""),
+    // user:password@host
+    Regex("""([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s?#@]+(?=@)"""),
 )
 
 object TrackLog {

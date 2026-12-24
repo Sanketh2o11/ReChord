@@ -243,6 +243,23 @@ object SmartTrackBuffer {
     /** No segment may exceed this size — guards against a runaway manifest. */
     internal const val MAX_SEGMENT_BYTES = 64L * 1024 * 1024
 
+    /** Free space on the buffer's volume. Replaced only by tests. */
+    @Volatile
+    internal var usableSpaceOf: (File) -> Long = { it.usableSpace }
+
+    /** Most one DASH/HLS track's segments may hold together. Lowered only by tests. */
+    @Volatile
+    internal var maxSegmentedTrackBytes = MAX_TRACK_BYTES
+
+    private fun nearlyFull(directory: File, incoming: Long = 0L): Boolean =
+        usableSpaceOf(directory) < incoming + MIN_HEADROOM_BYTES
+
+    /** What [mediaId]'s segments already hold, or have been told they will. */
+    private fun segmentBytesLocked(mediaId: String, excluding: TrackRecord? = null): Long =
+        recordsByUri.values
+            .filter { it !== excluding && it.segment?.mediaId == mediaId }
+            .sumOf { maxOf(it.totalBytes, it.availablePrefix) }
+
     private val _status = MutableStateFlow(Status(null, State.IDLE, 0, 0))
     val status: StateFlow<Status> = _status.asStateFlow()
 
@@ -373,7 +390,7 @@ object SmartTrackBuffer {
                 invalidateRenditionLocked(
                     mediaId = mediaId,
                     oldRenditionKey = otherRenditions.renditionKey,
-                    reason = "rendition changed $key",
+                    reason = "rendition changed to ${describeRendition(key)}",
                 )
             }
             val existingState = manifestsByMediaId[mediaId]
@@ -506,8 +523,10 @@ object SmartTrackBuffer {
         headers: Map<String, String>,
         format: StreamFormat? = null,
         durationSec: Int? = null,
+        /** Smart Track Buffering's switch: while it is off, nothing is kept. */
+        enabled: Boolean = true,
     ) {
-        if (playbackUri.isEmpty() || url.isEmpty()) return
+        if (!enabled || playbackUri.isEmpty() || url.isEmpty()) return
         synchronized(lock) {
             while (resolvedStreams.size >= MAX_RESOLVED_STREAMS) {
                 val it = resolvedStreams.entries.iterator()
@@ -761,7 +780,7 @@ object SmartTrackBuffer {
             if (hint != null && hint > MAX_TRACK_BYTES) {
                 return failed(mediaId, run, null, part, "track is $hint bytes, over the buffer's ceiling")
             }
-            if (hint != null && directory.usableSpace < hint + MIN_HEADROOM_BYTES) {
+            if (hint != null && nearlyFull(directory, hint)) {
                 return failed(mediaId, run, null, part, "not enough temporary storage for $hint bytes")
             }
             coroutineContext.ensureActive()
@@ -853,7 +872,7 @@ object SmartTrackBuffer {
                             if (written > MAX_TRACK_BYTES) {
                                 throw IOException("track is over the buffer's ceiling")
                             }
-                            if (directory.usableSpace < MIN_HEADROOM_BYTES) {
+                            if (nearlyFull(directory)) {
                                 throw IOException("temporary storage is nearly full")
                             }
                             if (written > lastWritten) lastProgressAt = System.nanoTime()
@@ -935,12 +954,19 @@ object SmartTrackBuffer {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: NotAudioException) {
-                    return failed(mediaId, run, newRecord, part, e.message ?: "not audio")
+                    return failed(mediaId, run, newRecord, part, SmartBufferProtocol.describeError(e.message ?: "not audio"))
                 } catch (e: Exception) {
+                    // Waiting does not free space, and the partial file is part
+                    // of what is filling it: drop it now rather than hold it for
+                    // the whole retry window. A reader still on it keeps it
+                    // until it closes.
+                    if (nearlyFull(directory)) {
+                        return failed(mediaId, run, newRecord, part, "temporary storage is nearly full")
+                    }
                     attempt++
                     TrackLog.w(
                         TAG,
-                        "buffer attempt $attempt for $mediaId failed: ${e.message}",
+                        "buffer attempt $attempt for $mediaId failed: ${SmartBufferProtocol.describeError(e.message)}",
                         about = mediaId,
                     )
                     // A refusal is the server saying this URL will not serve
@@ -1240,8 +1266,15 @@ object SmartTrackBuffer {
                 result = null
                 return@synchronized
             }
-            if (hint != null && directory.usableSpace < hint + MIN_HEADROOM_BYTES) {
-                logLine = "segment refused for $mediaId: not enough storage for $hint bytes " +
+            val held = segmentBytesLocked(mediaId)
+            if (held >= maxSegmentedTrackBytes || held + (hint ?: 0L) > maxSegmentedTrackBytes) {
+                logLine = "segment refused for $mediaId: the track's segments are at the buffer's ceiling " +
+                    "($held bytes held)"
+                result = null
+                return@synchronized
+            }
+            if (nearlyFull(directory, hint ?: 0L)) {
+                logLine = "segment refused for $mediaId: not enough storage for ${hint ?: "it"} " +
                     "(${SmartBufferProtocol.describeUrl(segmentUrl)})"
                 result = null
                 return@synchronized
@@ -1370,8 +1403,14 @@ object SmartTrackBuffer {
                                             "(written=$written, declared=$declaredTotal)",
                                     )
                                 }
-                                if (directory.usableSpace < MIN_HEADROOM_BYTES) {
+                                if (nearlyFull(directory)) {
                                     throw IOException("temporary storage is nearly full")
+                                }
+                                val others = synchronized(lock) {
+                                    segmentBytesLocked(identity.mediaId, excluding = record)
+                                }
+                                if (others + maxOf(written, declaredTotal) > maxSegmentedTrackBytes) {
+                                    throw SegmentCeilingException()
                                 }
                                 if (written > lastWritten) lastWritten = written
                                 val total = declaredTotal.takeIf { it > 0 } ?: hint ?: 0
@@ -1456,10 +1495,14 @@ object SmartTrackBuffer {
                         attempt++
                         TrackLog.w(
                             TAG,
-                            "segment attempt $attempt failed for $identityLog: ${e.message}",
+                            "segment attempt $attempt failed for $identityLog: ${SmartBufferProtocol.describeError(e.message)}",
                             about = identity.mediaId.takeIf { it.isNotEmpty() },
                         )
-                        if (attempt >= SEGMENT_MAX_ATTEMPTS) {
+                        // Neither a full phone nor a full track gets better
+                        // by asking again.
+                        if (attempt >= SEGMENT_MAX_ATTEMPTS || e is SegmentCeilingException ||
+                            nearlyFull(directory)
+                        ) {
                             TrackLog.d(
                                 TAG,
                                 "segment download gave up at $lastWritten bytes ($identityLog)",
@@ -1516,7 +1559,7 @@ object SmartTrackBuffer {
                     TrackLog.w(
                         TAG,
                         "manifest fetch failed for ${state.mediaId} " +
-                            "rendition=${describeRendition(state.renditionKey)}: ${e.message}",
+                            "rendition=${describeRendition(state.renditionKey)}: ${SmartBufferProtocol.describeError(e.message)}",
                         about = state.mediaId,
                     )
                 } finally {
@@ -1656,7 +1699,7 @@ object SmartTrackBuffer {
                 TrackLog.w(
                     TAG,
                     "segment prefetch stopped for ${state.mediaId} " +
-                        "rendition=${describeRendition(state.renditionKey)}: ${e.message}",
+                        "rendition=${describeRendition(state.renditionKey)}: ${SmartBufferProtocol.describeError(e.message)}",
                     about = state.mediaId,
                 )
             } finally {
@@ -1708,6 +1751,12 @@ object SmartTrackBuffer {
                     state.activePlan === plan
             }
             if (!stillActive) return
+            val outOfRoom = nearlyFull(root ?: return) ||
+                synchronized(lock) { segmentBytesLocked(state.mediaId) >= maxSegmentedTrackBytes }
+            if (outOfRoom) {
+                TrackLog.d(TAG, "segment prefetch stopped for ${state.mediaId}: no room left", about = state.mediaId)
+                return
+            }
             while (inFlight.size < MAX_CONCURRENT_SEGMENTS && index < ordered.size) {
                 val descriptor = ordered[index++]
                 val stream = Stream(
@@ -2061,7 +2110,7 @@ object SmartTrackBuffer {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                TrackLog.d(TAG, "seek range $position+$span failed: ${e.message}", about = record.mediaId)
+                TrackLog.d(TAG, "seek range $position+$span failed: ${SmartBufferProtocol.describeError(e.message)}", about = record.mediaId)
             }
             finishPriorityFetch(record, position, result)
         }
@@ -2233,6 +2282,8 @@ object SmartTrackBuffer {
     }
 
     private class NotAudioException(message: String) : IOException(message)
+
+    private class SegmentCeilingException : IOException("the track's segments are over the buffer's ceiling")
 
     /**
      * Hands an open stream's reads over to the buffered copy once it can serve

@@ -306,13 +306,25 @@ internal object SmartBufferProtocol {
         val withoutFragment = url.substringBefore('#')
         // `https://user:password@host/…` — a WebDAV row can carry its login in
         // the URL, and that must not reach Copy Log either.
-        val base = withoutFragment.substringBefore('?').replace(USERINFO, "$1")
+        val base = withoutFragment.substringBefore('?')
+            .replace(USERINFO, "$1")
+            .replace(PATH_TOKEN, "$1=…")
         val names = withoutFragment.substringAfter('?', "")
             .split('&')
             .mapNotNull { pair -> pair.substringBefore('=').takeIf { it.isNotEmpty() } }
         return if (names.isEmpty()) base else "$base?${names.joinToString("&") { "$it=…" }}"
     }
 
+    /**
+     * An exception message with every URL in it passed through [describeUrl].
+     * Network errors often quote the address they failed on, signature and all.
+     */
+    fun describeError(message: String?): String =
+        URL_IN_TEXT.replace(message.toString()) { describeUrl(it.value) }
+
+    private val URL_IN_TEXT = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"<>]+""")
+    /** Akamai-style tokens carried in the path rather than the query. */
+    private val PATH_TOKEN = Regex("""(?i)(hdnts|hdntl|hdnea|__token__|token)=[^/]*""")
     private val USERINFO = Regex("""^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@""")
 
     private fun losslessBytesPerSecond(format: StreamFormat?): Double? {

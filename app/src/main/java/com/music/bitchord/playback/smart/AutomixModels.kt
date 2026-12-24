@@ -53,6 +53,10 @@ object AutomixModels {
     private const val RELEASE_URL =
         "https://github.com/TeamBitChord/BitChord/releases/latest/download/model_"
 
+    /** Where models are fetched from. Replaced only by tests. */
+    @Volatile
+    internal var releaseUrl = RELEASE_URL
+
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
         23_138_816,
@@ -114,7 +118,8 @@ object AutomixModels {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
-    @Volatile private var filesDir: File? = null
+    /** Set by [install]; tests point it at a temporary folder. */
+    @Volatile internal var filesDir: File? = null
     private var job: Job? = null
     private var failedAt = 0L
 
@@ -226,7 +231,7 @@ object AutomixModels {
         }
     }
 
-    private fun fetchMissing(models: List<Model>) {
+    internal fun fetchMissing(models: List<Model>) {
         val missing = models.filterNot(::isPresent)
         val total = missing.sumOf { it.bytes }.toFloat()
         var done = 0L
@@ -251,9 +256,25 @@ object AutomixModels {
     private fun fetch(model: Model, progress: (Long) -> Unit) {
         val target = fileFor(model) ?: return
         val part = File(target.parentFile, "${model.fileName}.part")
-        val url = RELEASE_URL + model.fileName
+        val url = releaseUrl + model.fileName
         val request = Request.Builder().url(url).build()
         Log.i(TAG, "Fetching $url")
+        try {
+            downloadTo(request, model, part, progress)
+        } catch (e: Exception) {
+            // A dropped connection or an oversized body would otherwise leave
+            // up to the whole model behind until the next attempt.
+            part.delete()
+            throw e
+        }
+        if (!part.renameTo(target)) {
+            part.delete()
+            throw IOException("Could not move ${model.fileName} into place")
+        }
+        progress(model.bytes)
+    }
+
+    private fun downloadTo(request: Request, model: Model, part: File, progress: (Long) -> Unit) {
         Http.client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${model.fileName}")
             val body = response.body ?: throw IOException("Empty body for ${model.fileName}")
@@ -279,14 +300,8 @@ object AutomixModels {
             }
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
             if (read != model.bytes || hash != model.sha256) {
-                part.delete()
                 throw IOException("${model.fileName} failed verification ($read bytes, sha256 $hash)")
             }
         }
-        if (!part.renameTo(target)) {
-            part.delete()
-            throw IOException("Could not move ${model.fileName} into place")
-        }
-        progress(model.bytes)
     }
 }
