@@ -126,9 +126,12 @@ jobs:
               print("waiting")
           PY
           }
+          # The moving first screen draws about one frame a second at full size here, too slow to be read.
+          adb shell wm size 540x1200
+          adb shell wm density 210
           adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
           visible=false
-          for sample in 1 2 3 4; do
+          for sample in 1 2 3 4 5 6 7 8; do
             sleep 8
             xml="screen-$sample.xml"
             if timeout 20 adb shell uiautomator dump "/sdcard/$xml" &&
@@ -157,6 +160,8 @@ jobs:
             if [[ "$visible" == true ]]; then break; fi
           done
           adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$pkg"
+          adb shell wm size reset
+          adb shell wm density reset
           adb logcat -c
           # Written as it happens, so it survives the emulator going away.
           adb logcat -v time > logcat.txt 2>&1 &
@@ -170,7 +175,7 @@ jobs:
             sudo dmesg | tail -30
             exit 1
           fi
-          test "$visible" = true
+          test "$visible" = true || { echo "The first screen could not be read"; exit 1; }
           for theme in dark light; do
             shot=$(find app/build/outputs/connected_android_test_additional_output -type f -name "playlist-contrast-$theme.png" -size +0c -print -quit)
             test -n "$shot" || { echo "Missing $theme playlist screenshot"; exit 1; }
