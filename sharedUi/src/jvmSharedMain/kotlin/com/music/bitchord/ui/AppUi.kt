@@ -23,6 +23,11 @@ interface AppUiHost {
     /** How a Library "Show all" grid is ordered. */
     val librarySort: StateFlow<LibrarySort>
 
+    /** Cards rather than rows on the Library's Playlists and Albums pages. */
+    val libraryGridView: StateFlow<Boolean>
+
+    fun setLibraryGridView(value: Boolean)
+
     /** Video ids of the tracks already downloaded, for the mark on their rows. */
     @Composable
     fun downloadedIds(): Set<String>

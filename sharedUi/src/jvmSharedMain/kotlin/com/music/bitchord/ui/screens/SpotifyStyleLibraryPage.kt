@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.AppUi
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
@@ -128,7 +130,7 @@ internal fun SpotifyStyleLibraryPage(
     onNewPlaylist: (() -> Unit)? = null,
 ) {
     var query by rememberSaveable(shelf.title) { mutableStateOf("") }
-    var gridView by rememberSaveable { mutableStateOf(false) }
+    val gridView by AppUi.host.libraryGridView.collectAsStateWithLifecycle()
     val filtered = remember(shelf, query) { shelf.items.filter { it.matchesLibraryQuery(query) } }
     val shelfName = localizeShelfTitle(shelf.title)
     val isAlbums = shelf.title.trim().equals("Albums", ignoreCase = true)
@@ -163,7 +165,7 @@ internal fun SpotifyStyleLibraryPage(
                     onSortChange = onSortChange,
                     count = filtered.size,
                     gridView = gridView,
-                    onToggleView = { gridView = !gridView },
+                    onToggleView = { AppUi.host.setLibraryGridView(!gridView) },
                     modifier = Modifier.padding(horizontal = if (gridView) 0.dp else PAGE_GUTTER),
                 )
             }
