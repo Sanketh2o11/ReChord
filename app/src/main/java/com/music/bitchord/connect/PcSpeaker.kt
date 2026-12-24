@@ -7,6 +7,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.bitchord.playback.QueueShuffle
 import com.music.bitchord.playback.cast.CastSink
+import com.music.bitchord.playback.cast.Handoff
 import com.music.bitchord.playback.cast.RemoteSpeaker
 import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.playback.toSong
@@ -122,7 +123,8 @@ internal class PcSpeaker(
 
     // ---- start / stop -----------------------------------------------------------------
 
-    fun start(peer: String) {
+    /** [from] is where a receiver that has just let go was; null takes the phone's player's place. */
+    fun start(peer: String, from: Handoff? = null) {
         if (active && peerId == peer) return
         if (active) stop(resumeHere = false)
         val player = localPlayer() ?: return

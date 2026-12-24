@@ -40,6 +40,16 @@ interface RemoteSpeaker {
     /** Queue-screen inverse only: accept a load/stop with an explicit clock and play intent. */
     fun restoreQueueCurrent(item: MediaItem?, positionMs: Long, playWhenReady: Boolean): Boolean = false
 
+    /** The track the receiver is on; null when only the phone's queue knows. */
+    val mediaId: String? get() = null
+
+    /** A queue for a receiver still on its way: whether [mediaId] should play when it arrives. */
+    fun playOnArrival(mediaId: String, playing: Boolean) = Unit
+    fun arrivalPlay(mediaId: String): Boolean? = null
+
+    /** Lets go without handing anything back to the phone's player: another output takes over. */
+    fun letGo() = Unit
+
     /** 0..1 of the receiver's own range. */
     fun setVolume(fraction: Float)
 
@@ -61,6 +71,9 @@ interface RemoteSpeaker {
 class Speakers(private val all: List<RemoteSpeaker>) : RemoteSpeaker {
 
     private val current: RemoteSpeaker get() = all.firstOrNull { it.active } ?: all.first()
+
+    /** Runs [block], a change to the phone's queue, that the receivers are not told about. */
+    fun <T> quietly(block: () -> T): T = block()
 
     override var sink: CastSink? = null
         set(value) {
