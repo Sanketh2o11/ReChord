@@ -1093,6 +1093,11 @@ class PlaybackService : MediaLibraryService() {
                 // An old context must not top up a desktop's queue; and what is
                 // on the player once following ends is the queue to keep.
                 if (following) {
+                    // A swap still preparing would land on the desktop's queue.
+                    if (abandonVersionSwap(versionSwapJob, player, spare)) {
+                        swappingMediaId = null
+                        AppSettings.versionAlignmentInProgress.value = false
+                    }
                     if (boundedContextWindow != null) clearBoundedContext()
                 } else {
                     player?.let(::saveQueueSnapshot)
@@ -12871,7 +12876,15 @@ internal fun shouldReplaceMusicVideos(settingActive: Boolean, followingPeer: Boo
  * Gives up a version swap part-way, leaving both players as an abandoned one does.
  * With none running, [standby] is someone else's and is left alone.
  */
-internal fun abandonVersionSwap(job: Job?, active: Player?, standby: Player?): Boolean = false
+internal fun abandonVersionSwap(job: Job?, active: Player?, standby: Player?): Boolean {
+    if (job?.isActive != true) return false
+    job.cancel()
+    standby?.stop()
+    standby?.clearMediaItems()
+    standby?.volume = 1f
+    active?.volume = 1f
+    return true
+}
 
 /** Releases old focus owners before starting the replacement player. */
 internal fun retireThenStart(oldActive: ExoPlayer, oldSpare: ExoPlayer, newActive: ExoPlayer, playWhenReady: Boolean) {
