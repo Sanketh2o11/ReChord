@@ -14,9 +14,19 @@ internal enum class ConnectOutput {
     val volumeOf: ConnectOutput get() = if (this == PC) PHONE else this
 }
 
-internal fun connectOutput(pcSpeaker: Boolean, casting: Boolean, watch: Boolean): ConnectOutput = when {
+internal fun connectOutput(
+    pcSpeaker: Boolean,
+    casting: Boolean,
+    watch: Boolean,
+    /** The TV was set up and has the music, not just a session with it. */
+    castReady: Boolean = true,
+): ConnectOutput = when {
     pcSpeaker -> ConnectOutput.PC
     casting -> ConnectOutput.CAST
     watch -> ConnectOutput.WATCH
     else -> ConnectOutput.PHONE
 }
+
+/** The watch's volume, 0..1, as told to a computer; [level] is (level, max), null until the watch says. */
+internal fun watchVolumeForPc(level: Pair<Int, Int>?, lastSent: Float?, phone: Float): Float =
+    level?.let { (at, max) -> at.toFloat() / max } ?: 0f

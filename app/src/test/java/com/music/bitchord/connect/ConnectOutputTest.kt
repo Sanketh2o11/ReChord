@@ -33,4 +33,19 @@ class ConnectOutputTest {
         assertEquals(ConnectOutput.PHONE, pc.volumeOf)
         assertTrue(output().reportsPlayback)
     }
+
+    @Test
+    fun `a TV that was not set up leaves the phone as the output`() {
+        assertEquals(
+            ConnectOutput.PHONE,
+            connectOutput(pcSpeaker = false, casting = true, watch = false, castReady = false),
+        )
+    }
+
+    @Test
+    fun `an unknown watch volume leaves the computer's slider where it was`() {
+        assertEquals(0.6f, watchVolumeForPc(level = null, lastSent = 0.6f, phone = 0.3f), 0f)
+        assertEquals(0.3f, watchVolumeForPc(level = null, lastSent = null, phone = 0.3f), 0f)
+        assertEquals(0.5f, watchVolumeForPc(level = 5 to 10, lastSent = 0.6f, phone = 0.3f), 0f)
+    }
 }
