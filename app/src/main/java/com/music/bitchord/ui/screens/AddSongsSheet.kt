@@ -5,7 +5,6 @@ import android.view.WindowManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,6 +47,14 @@ import com.music.bitchord.data.model.playingRowMatcher
 import com.music.bitchord.ui.isLikedPage
 import com.music.bitchord.ui.editableRows
 import com.music.bitchord.data.model.DetailPage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.GLASS_EDGE_COLOR
+import com.music.bitchord.ui.components.GLASS_EDGE_WIDTH
+import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.glassContentColor
+import com.music.bitchord.ui.components.isGlassSupported
+import com.music.bitchord.ui.components.liquidGlassRim
 import com.music.bitchord.ui.components.LocalSearchFieldOnSurface
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
@@ -325,17 +332,7 @@ private fun FullScreenWindow(lightBars: Boolean) {
 @Composable
 private fun Header(playlistName: String, palette: ArtworkPalette, onBack: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .size(48.dp)
-                .clip(CircleShape)
-                .lightGlass()
-                .clickable(role = Role.Button, onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(SfIcons.ArrowBack, stringResource(R.string.back), Modifier.size(20.dp), palette.onBackground)
-        }
+        BackButton(onBack, Modifier.align(Alignment.CenterStart))
         Column(
             Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 60.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -354,6 +351,37 @@ private fun Header(playlistName: String, palette: ArtworkPalette, onBack: () -> 
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * The playlist page's round back button, drawn flat: its glass samples the
+ * activity's window, which a dialog can't reach.
+ */
+@Composable
+private fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val surface = MaterialTheme.colorScheme.surface
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            // FrostedTopBar's TOP_CONTROL_SIZE.
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(if (surface.luminance() > 0.5f) surface else DARK_FILL)
+            .liquidGlassRim(CircleShape)
+            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, CircleShape),
+    ) {
+        Icon(
+            SfIcons.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            tint = if (useLiquidGlass && !reduceDynamicBlur) {
+                glassContentColor()
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
     }
 }
 
@@ -469,7 +497,7 @@ private fun SearchPill(query: String, palette: ArtworkPalette, onQueryChange: (S
             .fillMaxWidth()
             .height(48.dp)
             .clip(CircleShape)
-            .background(SEARCH_FILL)
+            .background(DARK_FILL)
             .border(1.dp, Color.White.copy(alpha = 0.1f), CircleShape),
     ) {
         MaterialTheme(
@@ -493,7 +521,8 @@ private fun SearchPill(query: String, palette: ArtworkPalette, onQueryChange: (S
     }
 }
 
-private val SEARCH_FILL = Color(0xF5120D10)
+/** The search pill, and the back button in the dark theme. */
+private val DARK_FILL = Color(0xF5120D10)
 
 /** Room under a list for its last row to clear the search pill. */
 private val SEARCH_CLEARANCE = 80.dp

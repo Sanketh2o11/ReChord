@@ -1872,7 +1872,7 @@ private fun CircleIconButton(
  * page's flat tint a blurred fill would look the same.
  */
 @Composable
-internal fun Modifier.lightGlass(): Modifier = this
+private fun Modifier.lightGlass(): Modifier = this
     .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
     .liquidGlassRim(CircleShape)
     .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
