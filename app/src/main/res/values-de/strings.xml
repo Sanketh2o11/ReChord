@@ -52,6 +52,8 @@
     <string name="download_all">Alle herunterladen</string>
     <string name="top_songs">Meistgehörte Songs</string>
     <string name="suggested">Vorschläge</string>
+    <string name="refresh">Aktualisieren</string>
+    <string name="suggestions_refresh_failed">Neue Vorschläge konnten nicht geladen werden</string>
     <string name="song_count">%1$d Song</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d Song</item>

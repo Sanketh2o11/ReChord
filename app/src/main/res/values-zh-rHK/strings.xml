@@ -51,6 +51,8 @@
     <string name="download_all">全部下載</string>
     <string name="top_songs">熱門歌曲</string>
     <string name="suggested">推薦內容</string>
+    <string name="refresh">重新整理</string>
+    <string name="suggestions_refresh_failed">無法載入新的建議</string>
     <string name="song_count">%1$d 首歌曲</string>
     <plurals name="song_count_plural">
         <item quantity="other">%1$d 首歌曲</item>

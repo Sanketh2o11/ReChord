@@ -66,6 +66,8 @@
     <string name="download_all">Scarica tutto</string>
     <string name="top_songs">Brani più ascoltati</string>
     <string name="suggested">Consigliati</string>
+    <string name="refresh">Aggiorna</string>
+    <string name="suggestions_refresh_failed">Impossibile caricare nuovi suggerimenti</string>
     <string name="song_count">%1$d brano</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d brano</item>

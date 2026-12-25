@@ -51,6 +51,8 @@
     <string name="download_all">Unduh semua</string>
     <string name="top_songs">Lagu teratas</string>
     <string name="suggested">Disarankan</string>
+    <string name="refresh">Muat ulang</string>
+    <string name="suggestions_refresh_failed">Tidak dapat memuat saran baru</string>
     <string name="song_count">%1$d lagu</string>
     <plurals name="song_count_plural">
         <item quantity="other">%1$d lagu</item>

@@ -51,6 +51,8 @@
     <string name="download_all">すべてダウンロード</string>
     <string name="top_songs">よく聴いた曲</string>
     <string name="suggested">おすすめ</string>
+    <string name="refresh">更新</string>
+    <string name="suggestions_refresh_failed">新しいおすすめを読み込めませんでした</string>
     <string name="song_count">%1$d曲</string>
     <plurals name="song_count_plural">
         <item quantity="other">%1$d曲</item>

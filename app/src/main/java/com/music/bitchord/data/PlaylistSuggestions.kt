@@ -41,6 +41,18 @@ object PlaylistSuggestions {
         return merge(stations, playlist)
     }
 
+    /** The next rows for "Suggested"; [startedOver] when everything already shown had to be forgotten. */
+    data class Batch(val songs: List<Song>, val startedOver: Boolean = false)
+
+    /** Null when there is nothing to put up, which leaves the old rows where they are. */
+    suspend fun refresh(
+        playlist: List<Song>,
+        current: List<Song>,
+        shown: List<Song>,
+        random: Random = Random.Default,
+        radio: suspend (videoId: String) -> List<Song>?,
+    ): Batch? = null
+
     /**
      * The newest playable track, then others picked at random. Only tracks
      * YouTube can start a station from: a file on the device or a source

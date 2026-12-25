@@ -78,6 +78,8 @@
     <string name="download_all">Download all</string>
     <string name="top_songs">Top songs</string>
     <string name="suggested">Suggested</string>
+    <string name="refresh">Refresh</string>
+    <string name="suggestions_refresh_failed">Couldn’t load new suggestions</string>
     <string name="song_count">%1$d song</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d song</item>

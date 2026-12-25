@@ -52,6 +52,8 @@
     <string name="download_all">सभी डाउनलोड करें</string>
     <string name="top_songs">टॉप गाने</string>
     <string name="suggested">सुझाए गए</string>
+    <string name="refresh">रीफ़्रेश करें</string>
+    <string name="suggestions_refresh_failed">नए सुझाव लोड नहीं हो सके</string>
     <string name="song_count">%1$d गाना</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d गाना</item>

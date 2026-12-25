@@ -71,6 +71,8 @@
     <string name="download_all">모두 다운로드</string>
     <string name="top_songs">인기 음악</string>
     <string name="suggested">추천</string>
+    <string name="refresh">새로고침</string>
+    <string name="suggestions_refresh_failed">새 추천을 불러올 수 없습니다</string>
     <string name="song_count">%1$d곡</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d곡</item>

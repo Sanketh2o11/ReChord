@@ -860,41 +860,23 @@ fun DetailScreen(
 
             // Tracks YouTube offers to round the playlist out, never folded
             // into the list above — see [DetailPage.suggestedSongs].
-            if (suggested.isNotEmpty()) {
-                item(key = "suggested-heading") {
-                    Box(suggestedMotion(moving)) {
-                        SectionHeading(stringResource(R.string.suggested), palette)
-                    }
-                }
-                val isSuggestedCurrent = playingRowMatcher(suggested, currentSong)
-                itemsIndexed(
-                    suggested,
-                    key = { _, song -> "suggested-${song.videoId}" },
-                ) { index, song ->
-                    SuggestedSongRow(
-                        song = song,
-                        palette = palette,
-                        onClick = { onSongClick(suggested, index) },
-                        onLongPress = { onSongLongPress(song) },
-                        modifier = suggestedMotion(moving, leaving = song.videoId),
-                        state = suggestedState(song.videoId),
-                        onAdd = {
-                            onAddSuggested(song)
-                            if (!reduced && playlistRows) taps[song.videoId] = Unit
-                        },
-                        downloadedTint = downloadedTint,
-                        isCurrent = isSuggestedCurrent(song),
-                        isPlaying = isSuggestedCurrent(song) && isPlaying,
-                    )
-                    if (index < suggested.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
-                            thickness = 0.5.dp,
-                            color = palette.divider,
-                        )
-                    }
-                }
-            }
+            suggestedSection(
+                suggested = suggested,
+                palette = palette,
+                query = query,
+                currentSong = currentSong,
+                isPlaying = isPlaying,
+                moving = moving,
+                suggestedState = suggestedState,
+                onSongClick = onSongClick,
+                onSongLongPress = onSongLongPress,
+                onAdd = { song ->
+                    onAddSuggested(song)
+                    if (!reduced && playlistRows) taps[song.videoId] = Unit
+                },
+                downloadedTint = downloadedTint,
+                refresh = null,
+            )
 
             // Albums / Singles & EPs carousels (artist pages).
             items(page.sections) { shelf ->
@@ -2177,6 +2159,57 @@ private fun CompactSongRow(
             DownloadedBadge(song.videoId, downloadedTint)
         }
         RowMoreButton(onClick = onLongPress, tint = palette.onBackgroundVariant)
+    }
+}
+
+/** The Refresh button under "Suggested". */
+internal class SuggestedRefreshAction(val loading: Boolean, val onRefresh: () -> Unit)
+
+/** The "Suggested" part of a playlist page. */
+internal fun LazyListScope.suggestedSection(
+    suggested: List<Song>,
+    palette: ArtworkPalette,
+    query: String = "",
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
+    moving: List<String> = emptyList(),
+    suggestedState: (String) -> AddRow = { AddRow.Ready },
+    onSongClick: (List<Song>, Int) -> Unit = { _, _ -> },
+    onSongLongPress: (Song) -> Unit = {},
+    onAdd: (Song) -> Unit = {},
+    downloadedTint: Color? = null,
+    refresh: SuggestedRefreshAction? = null,
+) {
+    if (suggested.isEmpty()) return
+    item(key = "suggested-heading") {
+        Box(suggestedMotion(moving)) {
+            SectionHeading(stringResource(R.string.suggested), palette)
+        }
+    }
+    val isSuggestedCurrent = playingRowMatcher(suggested, currentSong)
+    itemsIndexed(
+        suggested,
+        key = { _, song -> "suggested-${song.videoId}" },
+    ) { index, song ->
+        SuggestedSongRow(
+            song = song,
+            palette = palette,
+            onClick = { onSongClick(suggested, index) },
+            onLongPress = { onSongLongPress(song) },
+            modifier = suggestedMotion(moving, leaving = song.videoId),
+            state = suggestedState(song.videoId),
+            onAdd = { onAdd(song) },
+            downloadedTint = downloadedTint,
+            isCurrent = isSuggestedCurrent(song),
+            isPlaying = isSuggestedCurrent(song) && isPlaying,
+        )
+        if (index < suggested.lastIndex) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                thickness = 0.5.dp,
+                color = palette.divider,
+            )
+        }
     }
 }
 

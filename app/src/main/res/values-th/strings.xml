@@ -51,6 +51,8 @@
     <string name="download_all">ดาวน์โหลดทั้งหมด</string>
     <string name="top_songs">เพลงยอดนิยม</string>
     <string name="suggested">แนะนำ</string>
+    <string name="refresh">รีเฟรช</string>
+    <string name="suggestions_refresh_failed">โหลดคำแนะนำใหม่ไม่ได้</string>
     <string name="song_count">%1$d เพลง</string>
     <plurals name="song_count_plural">
         <item quantity="other">%1$d เพลง</item>
