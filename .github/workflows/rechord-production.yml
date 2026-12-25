@@ -1,6 +1,12 @@
 name: ReChord unsigned phone builds
 on:
   workflow_dispatch:
+    inputs:
+      app:
+        description: prod is ReChord, dev is the separate ReChord Dev test app
+        type: choice
+        options: [prod, dev]
+        default: prod
 permissions:
   contents: read
 jobs:
@@ -17,18 +23,18 @@ jobs:
           java-version: '17'
       - run: python3 tools/check_rechord.py
       - name: Test controller policy and assemble
-        run: bash gradlew :app:testProdReleaseUnitTest --tests '*MediaSessionAuthorizationTest' --tests '*UpdateAssetSelectionTest' :app:assembleProdRelease -Pbitchord.bundleWear=false --max-workers=2
+        run: bash gradlew :app:testProdReleaseUnitTest --tests '*MediaSessionAuthorizationTest' --tests '*UpdateAssetSelectionTest' :app:assemble${{ inputs.app == 'dev' && 'Dev' || 'Prod' }}Release -Pbitchord.bundleWear=false --max-workers=2
       - name: Verify all unsigned phone APKs
-        run: bash tools/verify_phone_apks.sh
+        run: bash tools/verify_phone_apks.sh ${{ inputs.app == 'dev' && 'dev' || 'prod' }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ReChord-phone-unsigned
+          name: ReChord-phone-${{ inputs.app == 'dev' && 'dev-' || '' }}unsigned
           path: verified-phone/
           if-no-files-found: error
           retention-days: 2
       - uses: actions/upload-artifact@v4
         with:
-          name: ReChord-phone-mapping
-          path: app/build/outputs/mapping/prodRelease/mapping.txt
+          name: ReChord-phone-${{ inputs.app == 'dev' && 'dev-' || '' }}mapping
+          path: app/build/outputs/mapping/${{ inputs.app == 'dev' && 'dev' || 'prod' }}Release/mapping.txt
           if-no-files-found: error
           retention-days: 2

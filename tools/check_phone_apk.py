@@ -9,12 +9,13 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 TARGETS = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86_64": (2, 62)}
 
 
-def check_manifest(path):
+def check_manifest(path, package):
     root = ET.parse(path).getroot()
-    assert root.get("package") == "io.github.sanketh2o11.rechord"
+    assert root.get("package") == package
     app = root.find("application")
     assert app.get(ANDROID + "debuggable", "false") == "false"
-    assert app.get(ANDROID + "usesCleartextTraffic") == "false"
+    # Only ReChord Dev, the separate test app, may use plain HTTP.
+    assert app.get(ANDROID + "usesCleartextTraffic") == ("true" if package.endswith(".dev") else "false")
     activities = {x.get(ANDROID + "name") for x in app.findall("activity")
                   if x.get(ANDROID + "enabled") != "false"}
     for x in app.findall("activity") + app.findall("activity-alias"):
@@ -64,5 +65,5 @@ def check_archive(path, variant):
 
 
 if __name__ == "__main__":
-    check_manifest(sys.argv[3])
+    check_manifest(sys.argv[3], sys.argv[4])
     check_archive(Path(sys.argv[1]), sys.argv[2])
