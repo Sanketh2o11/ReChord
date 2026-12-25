@@ -53,6 +53,10 @@
     <string name="download_all">Descargar todo</string>
     <string name="top_songs">Canciones principales</string>
     <string name="suggested">Sugerencias</string>
+    <string name="recently_played">Escuchado recientemente</string>
+    <string name="liked_tab">Me gusta</string>
+    <string name="search_for_song">Busca una canción</string>
+    <string name="no_suggestions">Aún no hay sugerencias</string>
     <string name="refresh">Actualizar</string>
     <string name="suggestions_refresh_failed">No se pudieron cargar nuevas sugerencias</string>
     <string name="song_count">%1$d canción</string>

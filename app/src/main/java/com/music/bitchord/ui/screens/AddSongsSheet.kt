@@ -1,34 +1,59 @@
 package com.music.bitchord.ui.screens
 
+import android.view.ViewGroup
+import android.view.WindowManager
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.music.bitchord.R
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.BrowseType
-import com.music.bitchord.data.model.ROW_ART_PX
-import com.music.bitchord.data.model.artworkAt
-import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.LibraryState
+import com.music.bitchord.data.model.playingRowMatcher
 import com.music.bitchord.ui.isLikedPage
 import com.music.bitchord.ui.editableRows
 import com.music.bitchord.data.model.DetailPage
-import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.components.LocalSearchFieldOnSurface
+import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
+import com.music.bitchord.ui.components.SearchField
+import com.music.bitchord.ui.icons.SfIcons
+import com.music.bitchord.ui.theme.ArtworkPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
@@ -99,15 +124,29 @@ private suspend fun searchSongs(query: String) =
         }.distinctBy { it.videoId }
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The full-screen "Add songs" page: tabs of songs worth adding to one playlist,
+ * or to Liked Music, with search pinned at the bottom.
+ *
+ * [existing] is the playlist as the page has it, or null while it loads.
+ */
 @Composable
-internal fun AddSongsSheet(
-    existing: List<Song>,
+internal fun AddSongsScreen(
+    playlistName: String,
+    palette: @Composable () -> ArtworkPalette,
+    existing: List<Song>?,
+    liked: Boolean,
     onAdd: (Song, (Int, Int, Int) -> Unit) -> Unit,
     onDismiss: () -> Unit,
+    onPlay: (List<Song>, Int) -> Unit,
     visible: Boolean = true,
     ratings: Map<String, LikeStatus> = emptyMap(),
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
     search: suspend (String) -> Result<List<Song>> = ::searchSongs,
+    suggest: suspend (playlist: List<Song>, liked: Set<String>) -> Result<List<Song>> = ::suggestSongs,
+    recent: suspend () -> Result<List<Song>> = ::recentSongs,
+    likedSongs: suspend (token: String?) -> Result<SongBatch> = ::likedBatch,
 ) {
     // A write can finish after dismissal. Keep it guarded across quick reopens.
     val pending = remember { mutableStateMapOf<String, AddRow>() }
@@ -118,8 +157,35 @@ internal fun AddSongsSheet(
     val query = input.trim()
     var retry by remember { mutableIntStateOf(0) }
     var results by remember(query, retry) { mutableStateOf<Result<List<Song>>?>(null) }
-    val ids = remember(existing) { existing.mapTo(hashSetOf()) { it.videoId } }
+    val ids = remember(existing) { existing.orEmpty().mapTo(hashSetOf()) { it.videoId } }
     var failure by remember { mutableStateOf<Song?>(null) }
+
+    // The playlist as it was on opening, and every id the tabs leave out.
+    val opened = remember { arrayOfNulls<List<Song>>(1) }
+    val heldSoFar = remember { arrayOfNulls<Set<String>>(1) }
+    val held = remember(existing) {
+        if (existing != null) {
+            if (opened[0] == null) opened[0] = existing
+            heldSoFar[0] = heldSongs(heldSoFar[0], existing, pending.keys + confirmed.keys)
+        }
+        heldSoFar[0]
+    }
+    val likedAtOpen = remember { ratings.filterValues { it == LikeStatus.LIKE }.keys.toSet() }
+    val scope = rememberCoroutineScope()
+    val tabs = remember {
+        AddTabs(scope) { tab, token ->
+            when (tab) {
+                AddTab.Suggested -> suggest(opened[0].orEmpty(), likedAtOpen).map { SongBatch(it) }
+                AddTab.Recent -> recent().map { SongBatch(it) }
+                AddTab.Liked -> likedSongs(token)
+            }
+        }
+    }
+    var tab by remember { mutableStateOf(AddTab.Suggested) }
+    val scrolls = AddTab.entries.associateWith { key(it) { rememberLazyListState() } }
+    LaunchedEffect(tab, held != null) {
+        if (held != null) tabs.show(tab)
+    }
 
     LaunchedEffect(query, retry) {
         if (query.isBlank()) return@LaunchedEffect
@@ -135,87 +201,299 @@ internal fun AddSongsSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().fillMaxHeight(0.85f).padding(horizontal = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.add_songs), style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                label = { Text(stringResource(R.string.search)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            failure?.let {
-                Text(stringResource(R.string.playlist_song_failed, it.title), color = MaterialTheme.colorScheme.error)
+    // Read through state so the callbacks below are the same objects for good.
+    val latestIds by rememberUpdatedState(ids)
+    val latestRatings by rememberUpdatedState(ratings)
+    val latestOnAdd by rememberUpdatedState(onAdd)
+    val latestOnPlay by rememberUpdatedState(onPlay)
+    val rowState: (String) -> AddRow = remember {
+        { id -> addRow(id in latestIds, pending[id] ?: confirmed[id], latestRatings[id]) }
+    }
+    val add: (Song) -> Unit = remember {
+        add@{ song ->
+            val id = song.videoId
+            if (rowState(id) != AddRow.Ready) return@add
+            pending[id] = AddRow.Adding
+            if (failure == song) failure = null
+            latestOnAdd(song) { added, duplicate, failed ->
+                val state = addResult(added, duplicate, failed)
+                pending.remove(id)
+                confirmed[id] = state
+                if (state == AddRow.Ready) failure = song
             }
-            val response = results
-            when {
-                query.isEmpty() -> Unit
-                response == null -> CircularProgressIndicator()
-                response.isFailure -> {
-                    Text(stringResource(R.string.playlist_search_failed))
-                    TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
-                }
-                response.getOrThrow().isEmpty() -> Text(stringResource(R.string.no_results))
-                else -> LazyColumn(Modifier.weight(1f)) {
-                    items(response.getOrThrow(), key = { it.videoId }) { song ->
-                        val id = song.videoId
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val shape = RoundedCornerShape(7.dp)
-                            AsyncImage(
-                                model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
-                                contentDescription = null,
-                                modifier = Modifier.size(44.dp)
-                                    .clip(shape)
-                                    .thumbnailBorder(shape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                            )
-                            Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    song.artist, style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            when (addRow(id in ids, pending[id] ?: confirmed[id], ratings[id])) {
-                                AddRow.Adding -> CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp))
-                                AddRow.Added -> Icon(
-                                    BitChordIcons.Check, stringResource(R.string.song_added_to_playlist),
-                                    Modifier.padding(12.dp),
-                                )
-                                AddRow.Ready -> IconButton(onClick = {
-                                    if (addRow(id in ids, pending[id] ?: confirmed[id], ratings[id]) != AddRow.Ready) return@IconButton
-                                    pending[id] = AddRow.Adding
-                                    if (failure == song) failure = null
-                                    onAdd(song) { added, duplicate, failed ->
-                                        val state = addResult(added, duplicate, failed)
-                                        pending.remove(id)
-                                        confirmed[id] = state
-                                        if (state == AddRow.Ready) failure = song
-                                    }
-                                }) {
-                                    Icon(BitChordIcons.Plus, stringResource(R.string.add_to_playlist))
-                                }
+        }
+    }
+    val play: (List<Song>, Int) -> Unit = remember { { songs, index -> latestOnPlay(songs, index) } }
+
+    val colors = palette()
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        FullScreenWindow(lightBars = colors.background.luminance() > 0.5f)
+        Surface(Modifier.fillMaxSize(), color = colors.background, contentColor = colors.onBackground) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Header(playlistName, colors, onDismiss)
+                if (query.isEmpty()) TabChips(addTabs(liked), tab, colors) { tab = it }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (query.isEmpty()) {
+                        val loaded = tabs[tab]
+                        val rows = remember(loaded?.songs, held) {
+                            offeredSongs(loaded?.songs.orEmpty(), held.orEmpty())
+                        }
+                        val scroll = scrolls.getValue(tab)
+                        val nearEnd by remember(scroll) {
+                            derivedStateOf {
+                                val layout = scroll.layoutInfo
+                                (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) >= layout.totalItemsCount - 5
                             }
                         }
+                        LaunchedEffect(tab, loaded, nearEnd) {
+                            if (loaded?.next != null && (rows.isEmpty() || nearEnd)) tabs.more(tab)
+                        }
+                        val onRetry = { tabs.retry(tab) }
+                        when {
+                            loaded == null || (rows.isEmpty() && loaded.next != null && !loaded.failed) ->
+                                Loading(colors)
+                            rows.isEmpty() && loaded.failed ->
+                                Message(stringResource(R.string.couldnt_load_tracks), colors, onRetry)
+                            rows.isEmpty() -> Message(stringResource(tab.emptyMessage), colors)
+                            else -> key(tab) {
+                                SongRows(
+                                    rows, scroll, colors, currentSong, isPlaying, rowState, add, play,
+                                    onRetryMore = onRetry.takeIf { loaded.failed },
+                                )
+                            }
+                        }
+                    } else {
+                        val response = results
+                        when {
+                            response == null -> Loading(colors)
+                            response.isFailure ->
+                                Message(stringResource(R.string.playlist_search_failed), colors) { retry++ }
+                            response.getOrThrow().isEmpty() ->
+                                Message(stringResource(R.string.no_results), colors)
+                            else -> key(query, retry) {
+                                SongRows(
+                                    response.getOrThrow(), rememberLazyListState(), colors,
+                                    currentSong, isPlaying, rowState, add, play,
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background)))
+                            .padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        failure?.let {
+                            Text(
+                                stringResource(R.string.playlist_song_failed, it.title),
+                                Modifier.padding(bottom = 8.dp),
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        SearchPill(input, colors) { input = it }
                     }
                 }
             }
         }
     }
 }
+
+/** Stretches the dialog's window under the system bars and keeps their icons readable. */
+@Composable
+private fun FullScreenWindow(lightBars: Boolean) {
+    val view = LocalView.current
+    val window = (view.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        window.setDimAmount(0f)
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
+        }
+    }
+}
+
+@Composable
+private fun Header(playlistName: String, palette: ArtworkPalette, onBack: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .size(48.dp)
+                .clip(CircleShape)
+                .lightGlass()
+                .clickable(role = Role.Button, onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(SfIcons.ArrowBack, stringResource(R.string.back), Modifier.size(20.dp), palette.onBackground)
+        }
+        Column(
+            Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 60.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.add_songs),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                playlistName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onBackgroundVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The Home page's chips, in the page's own colours. */
+@Composable
+private fun TabChips(tabs: List<AddTab>, selected: AddTab, palette: ArtworkPalette, onSelect: (AddTab) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup()
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        tabs.forEach { tab ->
+            val isSelected = tab == selected
+            val fill by animateColorAsState(
+                if (isSelected) palette.onBackground else palette.onBackground.copy(alpha = 0.1f),
+                label = "addTabFill",
+            )
+            Box(
+                Modifier
+                    .height(34.dp)
+                    .clip(CircleShape)
+                    .background(fill)
+                    .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(tab.label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSelected) palette.background else palette.onBackground,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongRows(
+    songs: List<Song>,
+    scroll: LazyListState,
+    palette: ArtworkPalette,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    rowState: (String) -> AddRow,
+    onAdd: (Song) -> Unit,
+    onPlay: (List<Song>, Int) -> Unit,
+    onRetryMore: (() -> Unit)? = null,
+) {
+    val isCurrent = remember(songs, currentSong) { playingRowMatcher(songs, currentSong) }
+    LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(bottom = SEARCH_CLEARANCE)) {
+        itemsIndexed(songs, key = { _, song -> song.videoId }) { index, song ->
+            SuggestedSongRow(
+                song = song,
+                palette = palette,
+                onClick = { onPlay(songs, index) },
+                onLongPress = null,
+                onAdd = { onAdd(song) },
+                state = rowState(song.videoId),
+                modifier = Modifier,
+                isCurrent = isCurrent(song),
+                isPlaying = isPlaying,
+            )
+            if (index < songs.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                    thickness = 0.5.dp,
+                    color = palette.divider,
+                )
+            }
+        }
+        if (onRetryMore != null) {
+            item(key = "retry-more") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TextButton(onClick = onRetryMore) {
+                        Text(stringResource(R.string.retry), color = palette.accent)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Loading(palette: ArtworkPalette) {
+    Box(Modifier.fillMaxSize().padding(bottom = SEARCH_CLEARANCE), contentAlignment = Alignment.Center) {
+        SuggestedAddDots(palette.accent)
+    }
+}
+
+@Composable
+private fun Message(text: String, palette: ArtworkPalette, onRetry: (() -> Unit)? = null) {
+    Column(
+        Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, bottom = SEARCH_CLEARANCE),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text, color = palette.onBackgroundVariant, textAlign = TextAlign.Center)
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.retry), color = palette.accent) }
+        }
+    }
+}
+
+/** A dark pill in both themes, so the field's own colours are turned to suit it. */
+@Composable
+private fun SearchPill(query: String, palette: ArtworkPalette, onQueryChange: (String) -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(SEARCH_FILL)
+            .border(1.dp, Color.White.copy(alpha = 0.1f), CircleShape),
+    ) {
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme.copy(
+                onBackground = Color.White,
+                onSurfaceVariant = Color.White.copy(alpha = 0.72f),
+                primary = palette.accent,
+            ),
+            shapes = MaterialTheme.shapes,
+            typography = MaterialTheme.typography,
+        ) {
+            CompositionLocalProvider(LocalSearchFieldOnSurface provides true) {
+                SearchField(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    onSubmit = {},
+                    placeholder = stringResource(R.string.search_for_song),
+                )
+            }
+        }
+    }
+}
+
+private val SEARCH_FILL = Color(0xF5120D10)
+
+/** Room under a list for its last row to clear the search pill. */
+private val SEARCH_CLEARANCE = 80.dp

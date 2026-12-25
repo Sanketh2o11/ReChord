@@ -52,6 +52,10 @@
     <string name="download_all">सभी डाउनलोड करें</string>
     <string name="top_songs">टॉप गाने</string>
     <string name="suggested">सुझाए गए</string>
+    <string name="recently_played">हाल ही में चलाए गए</string>
+    <string name="liked_tab">पसंद किए</string>
+    <string name="search_for_song">कोई गाना खोजें</string>
+    <string name="no_suggestions">अभी कोई सुझाव नहीं है</string>
     <string name="refresh">रीफ़्रेश करें</string>
     <string name="suggestions_refresh_failed">नए सुझाव लोड नहीं हो सके</string>
     <string name="song_count">%1$d गाना</string>

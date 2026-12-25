@@ -78,6 +78,10 @@
     <string name="download_all">دانلود همه</string>
     <string name="top_songs">آهنگ‌های برتر</string>
     <string name="suggested">پیشنهادی</string>
+    <string name="recently_played">اخیراً پخش‌شده</string>
+    <string name="liked_tab">پسندیده‌ها</string>
+    <string name="search_for_song">جستجوی آهنگ</string>
+    <string name="no_suggestions">هنوز پیشنهادی نیست</string>
     <string name="refresh">تازه‌سازی</string>
     <string name="suggestions_refresh_failed">پیشنهادهای جدید بارگیری نشد</string>
     <string name="song_count">%1$d آهنگ</string>

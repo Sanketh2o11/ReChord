@@ -51,6 +51,10 @@
     <string name="download_all">全部下載</string>
     <string name="top_songs">熱門歌曲</string>
     <string name="suggested">推薦內容</string>
+    <string name="recently_played">最近播放</string>
+    <string name="liked_tab">喜歡</string>
+    <string name="search_for_song">搜尋歌曲</string>
+    <string name="no_suggestions">目前沒有推薦</string>
     <string name="refresh">重新整理</string>
     <string name="suggestions_refresh_failed">無法載入新的建議</string>
     <string name="song_count">%1$d 首歌曲</string>

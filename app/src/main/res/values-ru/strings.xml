@@ -54,6 +54,10 @@
     <string name="download_all">Загрузить всё</string>
     <string name="top_songs">Топ песен</string>
     <string name="suggested">Рекомендации</string>
+    <string name="recently_played">Недавно прослушанные</string>
+    <string name="liked_tab">Понравившиеся</string>
+    <string name="search_for_song">Найти песню</string>
+    <string name="no_suggestions">Пока нет рекомендаций</string>
     <string name="refresh">Обновить</string>
     <string name="suggestions_refresh_failed">Не удалось загрузить новые рекомендации</string>
     <string name="song_count">%1$d песня</string>

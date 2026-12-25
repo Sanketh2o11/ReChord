@@ -54,6 +54,10 @@
     <string name="download_all">הורדת הכול</string>
     <string name="top_songs">השירים המובילים</string>
     <string name="suggested">מומלץ</string>
+    <string name="recently_played">הושמעו לאחרונה</string>
+    <string name="liked_tab">שאהבתי</string>
+    <string name="search_for_song">חיפוש שיר</string>
+    <string name="no_suggestions">אין עדיין הצעות</string>
     <string name="refresh">רענון</string>
     <string name="suggestions_refresh_failed">לא ניתן היה לטעון הצעות חדשות</string>
     <string name="song_count">%1$d שיר</string>

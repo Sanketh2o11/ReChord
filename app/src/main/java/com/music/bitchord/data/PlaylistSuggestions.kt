@@ -28,6 +28,40 @@ object PlaylistSuggestions {
 
     private const val YOUTUBE_ID_LENGTH = 11
 
+    /** How many songs "Suggested" on the Add songs screen offers. */
+    const val ADD_MAX = 30
+
+    /**
+     * Songs to offer for adding to [playlist]. An empty playlist, or one whose
+     * stations hold nothing new, is seeded from recent listening instead. Fails
+     * only when nothing was found because something didn't answer.
+     */
+    suspend fun forAdd(
+        playlist: List<Song>,
+        liked: Set<String> = emptySet(),
+        random: Random = Random.Default,
+        radio: suspend (videoId: String) -> Result<List<Song>>,
+        history: suspend () -> Result<List<Song>>,
+    ): Result<List<Song>> {
+        var failure: Throwable? = null
+        suspend fun from(source: List<Song>): List<Song> {
+            val answers = coroutineScope {
+                seeds(source, random).map { seed -> async { radio(seed.videoId) } }.awaitAll()
+            }
+            val stations = answers.mapNotNull { answer ->
+                answer.onFailure { failure = it }.getOrNull()?.filterNot { it.videoId in liked }
+            }
+            return merge(stations, playlist, ADD_MAX)
+        }
+        var picks = from(playlist)
+        if (picks.isEmpty()) {
+            // History lists the latest first; [seeds] takes the last as the newest.
+            history().onFailure { failure = it }.onSuccess { picks = from(it.asReversed()) }
+        }
+        val error = failure
+        return if (picks.isEmpty() && error != null) Result.failure(error) else Result.success(picks)
+    }
+
     suspend fun pick(
         playlist: List<Song>,
         random: Random = Random.Default,
@@ -94,10 +128,10 @@ object PlaylistSuggestions {
      * recording is often filed under a second id — and anything that isn't a
      * song to add: a music video or a podcast episode.
      */
-    fun merge(stations: List<List<Song>>, playlist: List<Song>): List<Song> {
+    fun merge(stations: List<List<Song>>, playlist: List<Song>, max: Int = MAX): List<Song> {
         val ids = playlist.mapTo(HashSet()) { it.videoId }
         val names = playlist.mapTo(HashSet()) { nameOf(it) }
-        val out = ArrayList<Song>(MAX)
+        val out = ArrayList<Song>(max)
         val longest = stations.maxOfOrNull { it.size } ?: 0
         for (i in 0 until longest) {
             for (station in stations) {
@@ -105,7 +139,7 @@ object PlaylistSuggestions {
                 if (song.isVideo || song.isPodcast) continue
                 if (!ids.add(song.videoId) || !names.add(nameOf(song))) continue
                 out += song
-                if (out.size == MAX) return out
+                if (out.size == max) return out
             }
         }
         return out

@@ -52,6 +52,10 @@
     <string name="download_all">Tümünü indir</string>
     <string name="top_songs">En çok dinlenen şarkılar</string>
     <string name="suggested">Önerilen</string>
+    <string name="recently_played">Son çalınanlar</string>
+    <string name="liked_tab">Beğenilenler</string>
+    <string name="search_for_song">Şarkı ara</string>
+    <string name="no_suggestions">Henüz öneri yok</string>
     <string name="refresh">Yenile</string>
     <string name="suggestions_refresh_failed">Yeni öneriler yüklenemedi</string>
     <string name="song_count">%1$d şarkı</string>

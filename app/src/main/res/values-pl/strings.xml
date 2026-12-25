@@ -55,6 +55,10 @@
     <string name="download_all">Pobierz wszystko</string>
     <string name="top_songs">Top piosenek</string>
     <string name="suggested">Proponowane</string>
+    <string name="recently_played">Ostatnio odtwarzane</string>
+    <string name="liked_tab">Polubione</string>
+    <string name="search_for_song">Wyszukaj utwór</string>
+    <string name="no_suggestions">Nie ma jeszcze propozycji</string>
     <string name="refresh">Odśwież</string>
     <string name="suggestions_refresh_failed">Nie udało się wczytać nowych propozycji</string>
     <string name="song_count">%1$d piosenka</string>

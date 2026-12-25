@@ -78,6 +78,10 @@
     <string name="download_all">Download all</string>
     <string name="top_songs">Top songs</string>
     <string name="suggested">Suggested</string>
+    <string name="recently_played">Recently played</string>
+    <string name="liked_tab">Liked</string>
+    <string name="search_for_song">Search for a song</string>
+    <string name="no_suggestions">No suggestions yet</string>
     <string name="refresh">Refresh</string>
     <string name="suggestions_refresh_failed">Couldn’t load new suggestions</string>
     <string name="song_count">%1$d song</string>

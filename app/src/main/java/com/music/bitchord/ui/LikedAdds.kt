@@ -1,5 +1,6 @@
 package com.music.bitchord.ui
 
+import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
@@ -7,6 +8,14 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.playback.contextEntryKey
 
 internal fun isLikedPage(id: String) = id == "VLLM" || id == "LM"
+
+/** YouTube's "Suggested" rows for a page. Liked Music shows none. */
+internal fun pageSuggestions(browseId: String, suggested: List<Song>): List<Song> =
+    if (isLikedPage(browseId)) emptyList() else suggested
+
+/** Whether a page YouTube offered nothing for gets station suggestions. */
+internal fun wantsStationSuggestions(browseId: String, type: BrowseType, local: Boolean, owned: Boolean): Boolean =
+    !isLikedPage(browseId) && (local || (type == BrowseType.PLAYLIST && owned))
 
 internal enum class RatingResult { Changed, Unchanged, Failed }
 

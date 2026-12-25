@@ -374,7 +374,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.layout.onSizeChanged
 import com.music.bitchord.ui.player.LocalPlayerDock
 import com.music.bitchord.ui.player.PlayerDock
-import com.music.bitchord.ui.screens.AddSongsSheet
+import com.music.bitchord.ui.screens.AddSongsScreen
 import com.music.bitchord.ui.screens.shouldReloadPlaylists
 import com.music.bitchord.ui.screens.playlistAction
 import com.music.bitchord.ui.canRefreshSuggestions
@@ -3801,7 +3801,12 @@ private fun BitChordApp(
                                         queueIndex.coerceIn(queue.indices),
                                         source,
                                         boundedContext = useBounded,
-                                        continuationToken = latestPage?.continuation ?: page.continuation,
+                                        // A song from outside the page (the Add songs
+                                        // tabs) must not pull the page's next rows in after it.
+                                        continuationToken = latestPage?.continuation
+                                            ?: page.continuation.takeIf {
+                                                selected?.contextEntryKey()?.let(pageSongKeys::contains) == true
+                                            },
                                     )
                                 }
                                 // This page's songs being rearranged, drawn in place of its list.
@@ -3848,10 +3853,29 @@ private fun BitChordApp(
                                     { viewModel.refreshSuggested(browseId) { notify(refreshFailed) } }
                                 }
                                 if (action.opensSheet) {
+                                    val playAdded by rememberUpdatedState<(List<Song>, Int) -> Unit>(::playDetailSongs)
+                                    val toastContext = LocalContext.current
                                     key(page.browseId, activeAccountId, activeProfileId) {
-                                        AddSongsSheet(
+                                        AddSongsScreen(
                                             visible = addingSongs,
-                                            existing = (page.songs as? UiState.Success)?.data.orEmpty(),
+                                            playlistName = page.title,
+                                            palette = { rememberArtworkPalette(imageUrl = page.thumbnailUrl) },
+                                            existing = when (val rows = page.songs) {
+                                                is UiState.Success -> rows.data
+                                                UiState.Loading -> null
+                                                else -> emptyList()
+                                            },
+                                            liked = action == PlaylistAction.Liked,
+                                            currentSong = player.song,
+                                            isPlaying = player.isPlaying,
+                                            onPlay = { songs, index ->
+                                                // The app's own notice would sit behind this screen.
+                                                if (ListenTogether.state.value.controlsLocked) {
+                                                    Toast.makeText(toastContext, hostOnlyMessage, Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    playAdded(songs, index)
+                                                }
+                                            },
                                             ratings = if (action == PlaylistAction.Liked) likeStatuses else emptyMap(),
                                             onAdd = { song, result ->
                                                 action.dispatchAdd(

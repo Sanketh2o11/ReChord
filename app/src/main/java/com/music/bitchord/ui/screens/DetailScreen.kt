@@ -1872,7 +1872,7 @@ private fun CircleIconButton(
  * page's flat tint a blurred fill would look the same.
  */
 @Composable
-private fun Modifier.lightGlass(): Modifier = this
+internal fun Modifier.lightGlass(): Modifier = this
     .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
     .liquidGlassRim(CircleShape)
     .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
@@ -2268,11 +2268,12 @@ private fun SuggestedRefreshButton(action: SuggestedRefreshAction) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SuggestedSongRow(
+internal fun SuggestedSongRow(
     song: Song,
     palette: ArtworkPalette,
     onClick: () -> Unit,
-    onLongPress: () -> Unit,
+    /** Null where no song menu can open over the row. */
+    onLongPress: (() -> Unit)?,
     onAdd: () -> Unit,
     state: AddRow,
     modifier: Modifier,
@@ -2283,10 +2284,16 @@ private fun SuggestedSongRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .longPressMenuClickable(
-                onClick = onClick,
-                onLongClick = onLongPress,
-                liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            .then(
+                if (onLongPress == null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier.longPressMenuClickable(
+                        onClick = onClick,
+                        onLongClick = onLongPress,
+                        liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    )
+                },
             )
             .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2359,7 +2366,7 @@ internal fun SuggestedAddButton(state: AddRow, accent: Color, onAdd: () -> Unit)
 }
 
 @Composable
-private fun SuggestedAddDots(accent: Color) {
+internal fun SuggestedAddDots(accent: Color) {
     val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lights = if (reduced) null else {
         val transition = rememberInfiniteTransition(label = "Suggested add")

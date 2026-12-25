@@ -3218,7 +3218,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 UiState.Error(text(R.string.no_tracks_here))
                             } else {
                                 more = page.continuation
-                                suggested = page.suggested.withArtwork(thumbnailUrl ?: artwork)
+                                suggested = pageSuggestions(browseId, page.suggested).withArtwork(thumbnailUrl ?: artwork)
                                 library = page.library
                                 UiState.Success(page.songs.withArtwork(thumbnailUrl ?: artwork))
                             }
@@ -3266,10 +3266,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // YouTube offered none. YouTube's own arrive after the last page
             // of a long playlist (see [fillIn]), so a playlist still filling
             // in is given the chance to bring them first.
-            val editable = state is UiState.Success && suggested.isEmpty() && (
-                localPlaylist != null ||
-                    (resolved == BrowseType.PLAYLIST && (owned ?: _playlistOwned.value[browseId]) == true)
-                )
+            val editable = state is UiState.Success && suggested.isEmpty() && wantsStationSuggestions(
+                browseId, resolved, localPlaylist != null, (owned ?: _playlistOwned.value[browseId]) == true,
+            )
             if (editable) {
                 fillInJobs[browseId]?.join()
                 suggestFor(browseId)
@@ -3284,6 +3283,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * suggestions already, YouTube's own included, as it is.
      */
     private fun suggestFor(browseId: String) {
+        if (isLikedPage(browseId)) return
         val page = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return
         if (page.suggestedSongs.isNotEmpty() || suggestedRefresh.refreshed(browseId)) return
         val songs = (page.songs as? UiState.Success)?.data ?: return
@@ -3556,7 +3556,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // see parsePlaylistShelf — so they're tracked separately
                     // rather than folded into [known].
                     val knownSuggested = current.suggestedSongs.mapTo(HashSet()) { it.videoId }
-                    val addedSuggested = fetched.suggested
+                    val addedSuggested = pageSuggestions(browseId, fetched.suggested)
                         .filter { it.videoId !in knownVideoIds && knownSuggested.add(it.videoId) }
                         .withArtwork(artworkFallback)
                     // The only song on this page may already be at the head.
@@ -3895,6 +3895,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _selectedChannelKey.value = profile.profileId
         _selectedChannelName.value = profile.name
         StreamResolver.onSessionChanged()
+        // Profiles of one account share its cookie, which is all the history memo is keyed on.
+        YtMusicRepository.invalidateHistoryCache()
         clearListenerState(restoreCached = true)
         reloadForAccount()
     }

@@ -54,6 +54,10 @@
     <string name="download_all">Tải xuống tất cả</string>
     <string name="top_songs">Bài hát hàng đầu</string>
     <string name="suggested">Gợi ý</string>
+    <string name="recently_played">Đã phát gần đây</string>
+    <string name="liked_tab">Đã thích</string>
+    <string name="search_for_song">Tìm bài hát</string>
+    <string name="no_suggestions">Chưa có đề xuất</string>
     <string name="refresh">Làm mới</string>
     <string name="suggestions_refresh_failed">Không thể tải đề xuất mới</string>
     <string name="song_count">%1$d bài hát</string>

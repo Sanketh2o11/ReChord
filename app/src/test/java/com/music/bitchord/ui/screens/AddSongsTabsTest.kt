@@ -123,7 +123,7 @@ class AddSongsTabsTest {
         assertNull(tabs[AddTab.Liked]!!.next)
     }
 
-    @Test fun recentAndLikedKeepSongsOnly() {
+    @Test fun recentKeepsSongsOnly() {
         assertEquals(ids(listOf(song("song"))), ids(songsOnly(listOf(song("clip", isVideo = true), song("song")))))
     }
 
