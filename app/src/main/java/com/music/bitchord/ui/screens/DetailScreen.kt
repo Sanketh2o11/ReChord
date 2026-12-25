@@ -2079,7 +2079,7 @@ private fun AboutSection(
 }
 
 @Composable
-internal fun SectionHeading(
+private fun SectionHeading(
     title: String,
     palette: ArtworkPalette,
     onShowAll: (() -> Unit)? = null,

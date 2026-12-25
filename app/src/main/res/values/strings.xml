@@ -82,8 +82,6 @@
     <string name="liked_tab">Liked</string>
     <string name="search_for_song">Search for a song</string>
     <string name="no_suggestions">No suggestions yet</string>
-    <string name="similar_songs">Similar songs</string>
-    <string name="more_results">More results</string>
     <string name="refresh">Refresh</string>
     <string name="suggestions_refresh_failed">Couldn’t load new suggestions</string>
     <string name="song_count">%1$d song</string>

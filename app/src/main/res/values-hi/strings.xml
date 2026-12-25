@@ -56,8 +56,6 @@
     <string name="liked_tab">पसंद किए</string>
     <string name="search_for_song">कोई गाना खोजें</string>
     <string name="no_suggestions">अभी कोई सुझाव नहीं है</string>
-    <string name="similar_songs">मिलते-जुलते गाने</string>
-    <string name="more_results">और नतीजे</string>
     <string name="refresh">रीफ़्रेश करें</string>
     <string name="suggestions_refresh_failed">नए सुझाव लोड नहीं हो सके</string>
     <string name="song_count">%1$d गाना</string>

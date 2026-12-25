@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -19,12 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -155,7 +154,6 @@ internal fun AddSongsScreen(
     suggest: suspend (playlist: List<Song>, liked: Set<String>) -> Result<List<Song>> = ::suggestSongs,
     recent: suspend () -> Result<List<Song>> = ::recentSongs,
     likedSongs: suspend (token: String?) -> Result<SongBatch> = ::likedBatch,
-    radio: suspend (videoId: String) -> Result<List<Song>> = { YtMusicRepository.radio(it) },
 ) {
     // A write can finish after dismissal. Keep it guarded across quick reopens.
     val pending = remember { mutableStateMapOf<String, AddRow>() }
@@ -165,7 +163,7 @@ internal fun AddSongsScreen(
     var input by remember { mutableStateOf("") }
     val query = input.trim()
     var retry by remember { mutableIntStateOf(0) }
-    var results by remember(query, retry) { mutableStateOf<Result<SearchRows>?>(null) }
+    var results by remember(query, retry) { mutableStateOf<Result<List<Song>>?>(null) }
     val ids = remember(existing) { existing.orEmpty().mapTo(hashSetOf()) { it.videoId } }
     var failure by remember { mutableStateOf<Song?>(null) }
 
@@ -201,10 +199,7 @@ internal fun AddSongsScreen(
         delay(300)
         val response = search(query)
         ensureActive()
-        response.fold(
-            onSuccess = { matches -> withSimilar(matches, radio) { results = Result.success(it) } },
-            onFailure = { results = Result.failure(it) },
-        )
+        results = response
     }
     LaunchedEffect(failure) {
         if (failure != null) {
@@ -283,14 +278,12 @@ internal fun AddSongsScreen(
                             response == null -> Loading(colors)
                             response.isFailure ->
                                 Message(stringResource(R.string.playlist_search_failed), colors) { retry++ }
-                            response.getOrThrow().songs.isEmpty() ->
+                            response.getOrThrow().isEmpty() ->
                                 Message(stringResource(R.string.no_results), colors)
                             else -> key(query, retry) {
-                                val found = response.getOrThrow()
                                 SongRows(
-                                    found.songs, rememberLazyListState(), colors,
+                                    response.getOrThrow(), rememberLazyListState(), colors,
                                     currentSong, isPlaying, rowState, add, play,
-                                    search = found,
                                 )
                             }
                         }
@@ -440,17 +433,14 @@ private fun SongRows(
     onAdd: (Song) -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
     onRetryMore: (() -> Unit)? = null,
-    search: SearchRows? = null,
 ) {
     val isCurrent = remember(songs, currentSong) { playingRowMatcher(songs, currentSong) }
     LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(bottom = SEARCH_CLEARANCE)) {
-        fun rows(from: Int, until: Int) = items(until - from, key = { songs[from + it].videoId }) {
-            val index = from + it
-            val song = songs[index]
+        itemsIndexed(songs, key = { _, song -> song.videoId }) { index, song ->
             SuggestedSongRow(
                 song = song,
                 palette = palette,
-                onClick = { onPlay(search?.queue ?: songs, index) },
+                onClick = { onPlay(songs, index) },
                 onLongPress = null,
                 onAdd = { onAdd(song) },
                 state = rowState(song.videoId),
@@ -458,35 +448,12 @@ private fun SongRows(
                 isCurrent = isCurrent(song),
                 isPlaying = isPlaying,
             )
-            // Not after the last row, nor directly above a heading.
-            val next = index + 1
-            if (next < songs.size && next != search?.similarAt && next != search?.moreAt) {
+            if (index < songs.lastIndex) {
                 HorizontalDivider(
                     modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                     thickness = 0.5.dp,
                     color = palette.divider,
                 )
-            }
-        }
-        fun heading(title: Int) = item(key = "heading-$title") {
-            SectionHeading(stringResource(title), palette)
-        }
-        val similarAt = search?.similarAt ?: songs.size
-        val moreAt = search?.moreAt ?: songs.size
-        rows(0, similarAt)
-        if (search?.similarAt != null) heading(R.string.similar_songs)
-        rows(similarAt, moreAt)
-        if (search?.moreAt != null) heading(R.string.more_results)
-        rows(moreAt, songs.size)
-        if (search?.loading == true) {
-            item(key = "similar-loading") {
-                Box(
-                    Modifier.fillMaxWidth().testTag("similarLoading").padding(vertical = 20.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Larger than in a row's button, as the design has them.
-                    Box(Modifier.scale(1.5f)) { SuggestedAddDots(palette.accent) }
-                }
             }
         }
         if (onRetryMore != null) {

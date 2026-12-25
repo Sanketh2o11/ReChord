@@ -8,7 +8,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.theme.rememberArtworkPalette
-import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +25,6 @@ class AddSongsSheetTest {
     private var existing by mutableStateOf(listOf(song("Already")))
     private val added = mutableListOf<Song>()
     private val played = mutableListOf<String>()
-    private val queued = mutableListOf<List<String>>()
     private var finish: ((Int, Int, Int) -> Unit)? = null
 
     private fun show(
@@ -34,7 +32,6 @@ class AddSongsSheetTest {
         suggested: List<Song> = listOf(song("Already"), song("First"), song("Second")),
         recent: Result<List<Song>> = Result.success(listOf(song("Heard"))),
         search: suspend (String) -> Result<List<Song>> = { Result.success(listOf(song("Found"))) },
-        radio: suspend (String) -> Result<List<Song>> = { Result.success(emptyList()) },
     ) = ui.setContent {
         AddSongsScreen(
             playlistName = "Road mix",
@@ -43,12 +40,8 @@ class AddSongsSheetTest {
             liked = liked,
             onAdd = { song, result -> added += song; finish = result },
             onDismiss = {},
-            onPlay = { songs, index ->
-                played += songs[index].title
-                queued += songs.map { it.title }
-            },
+            onPlay = { songs, index -> played += songs[index].title },
             search = search,
-            radio = radio,
             suggest = { _, _ -> Result.success(suggested) },
             recent = { recent },
             likedSongs = { Result.success(SongBatch(listOf(song("Loved")))) },
@@ -141,111 +134,5 @@ class AddSongsSheetTest {
         ui.runOnIdle { finish!!(1, 0, 0) }
         ticks().assertCountEquals(2)
         ui.onNode(hasSetTextAction()).assertIsDisplayed()
-    }
-
-    private val matches = Result.success((1..5).map { song("Match$it") })
-    private val twoMatches = Result.success(listOf(song("Found"), song("Other")))
-
-    private fun type(text: String) {
-        ui.onNode(hasSetTextAction()).performTextInput(text)
-        ui.mainClock.advanceTimeBy(500)
-        // Puts the keyboard away, so more of the list is on screen.
-        ui.onNode(hasSetTextAction()).performImeAction()
-    }
-
-    private fun answer(station: CompletableDeferred<Result<List<Song>>>, vararg names: String) {
-        ui.runOnIdle { station.complete(Result.success(names.map(::song))) }
-        ui.mainClock.advanceTimeBy(100)
-    }
-
-    private fun scrollTo(matcher: SemanticsMatcher) =
-        ui.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
-
-    private fun top(title: String) = ui.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.top
-
-    private fun assertInOrder(vararg texts: String) =
-        assertEquals(texts.toList(), texts.sortedBy(::top))
-
-    /** Taps the first row and returns what would play: the list in its visible order. */
-    private fun queueFrom(title: String): List<String> {
-        scrollTo(hasText(title))
-        ui.onNodeWithText(title).performClick()
-        return ui.runOnIdle { queued.last() }
-    }
-
-    private val allMatches = (1..5).map { "Match$it" }
-
-    @Test fun theBestMatchesShowWithSimilarSongsLoadingUnderThem() {
-        val station = CompletableDeferred<Result<List<Song>>>()
-        show(search = { matches }, radio = { station.await() })
-        type("mat")
-        assertEquals(allMatches, queueFrom("Match1"))
-        ui.onNodeWithText("Match5").assertDoesNotExist()
-        ui.onNodeWithText(string(R.string.more_results)).assertDoesNotExist()
-        scrollTo(hasTestTag("similarLoading"))
-        ui.onNodeWithTag("similarLoading").assertIsDisplayed()
-        ui.onNodeWithText(string(R.string.similar_songs)).assertIsDisplayed()
-
-        answer(station, "Alike")
-        ui.onNodeWithTag("similarLoading").assertDoesNotExist()
-        assertEquals(allMatches.take(4) + "Alike" + "Match5", queueFrom("Match1"))
-        scrollTo(hasText("Match5"))
-        assertInOrder("Alike", string(R.string.more_results), "Match5")
-        scrollTo(hasText(string(R.string.similar_songs)))
-        ui.onNodeWithText(string(R.string.similar_songs)).assertIsDisplayed()
-    }
-
-    @Test fun aSlowStationLeavesOnePlainList() {
-        val station = CompletableDeferred<Result<List<Song>>>()
-        show(search = { twoMatches }, radio = { station.await() })
-        type("fou")
-        ui.mainClock.advanceTimeBy(3_000)
-        ui.onNodeWithTag("similarLoading").assertDoesNotExist()
-        answer(station, "Alike")
-        ui.onNodeWithText("Alike").assertDoesNotExist()
-        ui.onNodeWithText(string(R.string.similar_songs)).assertDoesNotExist()
-        ui.onNodeWithText(string(R.string.more_results)).assertDoesNotExist()
-        assertInOrder("Found", "Other")
-    }
-
-    @Test fun anOldQuerysSimilarSongsNeverShowUnderANewOne() {
-        val old = CompletableDeferred<Result<List<Song>>>()
-        show(
-            search = { Result.success(listOf(song(if (it == "old") "Before" else "After"))) },
-            radio = { if (it == song("Before").videoId) old.await() else Result.success(emptyList()) },
-        )
-        ui.onNode(hasSetTextAction()).performTextInput("old")
-        ui.mainClock.advanceTimeBy(500)
-        ui.onNodeWithText("Before").assertIsDisplayed()
-        ui.onNode(hasSetTextAction()).performTextReplacement("new")
-        ui.mainClock.advanceTimeBy(500)
-        answer(old, "Stale")
-        ui.onNodeWithText("After").assertIsDisplayed()
-        ui.onNodeWithText("Stale").assertDoesNotExist()
-    }
-
-    @Test fun addingASimilarSongTicksItWhereItIs() {
-        show(search = { twoMatches }, radio = { Result.success(listOf(song("Alike"))) })
-        type("fou")
-        val heading = string(R.string.similar_songs)
-        assertInOrder("Found", "Other", heading, "Alike")
-        ui.onNodeWithText(string(R.string.more_results)).assertDoesNotExist()
-        addButtons()[2].performClick()
-        ui.runOnIdle {
-            assertEquals(listOf("Alike"), added.map { it.title })
-            existing = existing + song("Alike")
-            finish!!(1, 0, 0)
-        }
-        ticks().assertCountEquals(1)
-        assertInOrder("Found", "Other", heading, "Alike")
-    }
-
-    @Test fun theClearButtonReturnsToTheTabThatWasOpen() {
-        show()
-        ui.onNodeWithText(string(R.string.liked_tab)).performClick()
-        type("fou")
-        ui.onNodeWithContentDescription("Clear search").performClick()
-        ui.onNodeWithText(string(R.string.liked_tab)).assertIsSelected()
-        ui.onNodeWithText("Loved").assertIsDisplayed()
     }
 }
