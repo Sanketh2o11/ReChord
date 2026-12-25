@@ -102,6 +102,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -3838,6 +3839,14 @@ private fun BitChordApp(
                                 var addingSongs by remember(page.browseId, activeAccountId, activeProfileId, action) {
                                     mutableStateOf(false)
                                 }
+                                // Remembered by hand: appText is a new object on every
+                                // recomposition, and a lambda holding it would be too.
+                                val notify by rememberUpdatedState(showQueueNotice)
+                                val refreshFailed by rememberUpdatedState(appText.suggestionsRefreshFailedMessage)
+                                val onRefreshSuggested: () -> Unit = remember(page.browseId, viewModel) {
+                                    val browseId = page.browseId
+                                    { viewModel.refreshSuggested(browseId) { notify(refreshFailed) } }
+                                }
                                 if (action.opensSheet) {
                                     key(page.browseId, activeAccountId, activeProfileId) {
                                         AddSongsSheet(
@@ -3914,11 +3923,10 @@ private fun BitChordApp(
                                     playlistAction = action,
                                     onAddSongs = { addingSongs = true },
                                     suggestedState = { id -> viewModel.suggestedAdds.state(page.browseId to id) },
-                                    suggestedRefresh = SuggestedRefreshAction(viewModel.suggestedRefresh.loading(page.browseId)) {
-                                        viewModel.refreshSuggested(page.browseId) {
-                                            showQueueNotice(appText.suggestionsRefreshFailedMessage)
-                                        }
-                                    }.takeIf {
+                                    suggestedRefresh = SuggestedRefreshAction(
+                                        viewModel.suggestedRefresh.loading(page.browseId),
+                                        onRefreshSuggested,
+                                    ).takeIf {
                                         page.canRefreshSuggestions(ownership[page.browseId]) &&
                                             (page.suggestedSongs.isNotEmpty() ||
                                                 viewModel.suggestedRefresh.offered(page.browseId))

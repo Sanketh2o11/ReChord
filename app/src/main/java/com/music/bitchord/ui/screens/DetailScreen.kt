@@ -2167,7 +2167,7 @@ private fun CompactSongRow(
 }
 
 /** The Refresh button under "Suggested". */
-class SuggestedRefreshAction(val loading: Boolean, val onRefresh: () -> Unit)
+data class SuggestedRefreshAction(val loading: Boolean, val onRefresh: () -> Unit)
 
 /** The "Suggested" part of a playlist page. */
 internal fun LazyListScope.suggestedSection(
@@ -2225,12 +2225,12 @@ internal fun LazyListScope.suggestedSection(
 @Composable
 private fun SuggestedRefreshButton(action: SuggestedRefreshAction, accent: Color) {
     val label = stringResource(R.string.refresh)
-    Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
                 .testTag("refresh-suggested")
                 .heightIn(min = 48.dp)
-                .widthIn(min = 128.dp)
+                .widthIn(min = 112.dp)
                 .clip(CircleShape)
                 .background(accent.copy(alpha = 0.16f))
                 .clickable(enabled = !action.loading, role = Role.Button, onClick = action.onRefresh)
