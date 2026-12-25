@@ -70,6 +70,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.HorizontalDivider
@@ -99,6 +100,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -1745,10 +1747,7 @@ private fun ActionPill(
                 if (filled) {
                     Modifier.background(Color.White)
                 } else {
-                    Modifier
-                        .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                        .liquidGlassRim(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                    Modifier.lightGlass()
                 },
             )
             .clickable {
@@ -1852,11 +1851,7 @@ private fun CircleIconButton(
             .size(size)
             .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-            // The glass rim the floating bars wear, with Liquid Glass on. Rim
-            // only: over the page's flat tint a blurred fill would look the same.
-            .liquidGlassRim(CircleShape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+            .lightGlass()
             .clickable(enabled = enabled) {
                 haptics.play(haptic)
                 onClick()
@@ -1871,6 +1866,17 @@ private fun CircleIconButton(
         )
     }
 }
+
+/**
+ * The light veil, glass rim and hairline edge of the round action buttons. The
+ * rim is the floating bars' own, with Liquid Glass on; rim only, since over the
+ * page's flat tint a blurred fill would look the same.
+ */
+@Composable
+private fun Modifier.lightGlass(): Modifier = this
+    .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
+    .liquidGlassRim(CircleShape)
+    .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
 
 /** "1.2M subscribers" and "3.4M monthly listeners", off the artist header. */
 @Composable
@@ -2218,28 +2224,40 @@ internal fun LazyListScope.suggestedSection(
         }
     }
     if (more != null) {
-        item(key = "refresh-suggested") { SuggestedRefreshButton(more, palette.accent) }
+        item(key = "refresh-suggested") { SuggestedRefreshButton(more) }
     }
 }
 
 @Composable
-private fun SuggestedRefreshButton(action: SuggestedRefreshAction, accent: Color) {
+private fun SuggestedRefreshButton(action: SuggestedRefreshAction) {
+    val haptics = rememberHaptics()
     val label = stringResource(R.string.refresh)
+    val content = MaterialTheme.colorScheme.onSurface
     Box(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
                 .testTag("refresh-suggested")
                 .heightIn(min = 48.dp)
-                .widthIn(min = 112.dp)
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.16f))
-                .clickable(enabled = !action.loading, role = Role.Button, onClick = action.onRefresh)
+                .lightGlass()
+                .clickable(enabled = !action.loading, role = Role.Button) {
+                    haptics.play(Haptic.Tap)
+                    action.onRefresh()
+                }
                 .semantics { if (action.loading) contentDescription = label }
                 .padding(horizontal = 24.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (action.loading) SuggestedAddDots(accent)
-            else Text(label, style = MaterialTheme.typography.titleMedium, color = accent)
+            // Still laid out under the dots, so the pill keeps its size.
+            Row(
+                modifier = if (action.loading) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(label, style = MaterialTheme.typography.titleMedium, color = content)
+            }
+            if (action.loading) SuggestedAddDots(content)
         }
     }
 }

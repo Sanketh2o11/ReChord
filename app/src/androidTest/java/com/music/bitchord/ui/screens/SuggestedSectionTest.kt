@@ -5,6 +5,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -58,9 +60,21 @@ class SuggestedSectionTest {
         button().performClick()
         ui.mainClock.advanceTimeBy(100)
         ui.onNodeWithText("First").assertIsDisplayed()
+        // Laid out to hold the pill's size, but neither drawn nor read out.
         ui.onNodeWithText(refresh).assertDoesNotExist()
+        button().assertContentDescriptionEquals(refresh)
         button().assertIsNotEnabled().performTouchInput { click() }
         ui.runOnIdle { assertEquals(1, taps) }
+    }
+
+    @Test fun thePillKeepsItsSizeWhileLoading() {
+        ui.mainClock.autoAdvance = false
+        show()
+        val before = button().getUnclippedBoundsInRoot()
+        button().performClick()
+        ui.mainClock.advanceTimeBy(100)
+        button().assertIsNotEnabled()
+        assertEquals(before, button().getUnclippedBoundsInRoot())
     }
 
     @Test fun newRowsReplaceTheOld() {
