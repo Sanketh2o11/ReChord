@@ -376,6 +376,8 @@ import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.screens.AddSongsSheet
 import com.music.bitchord.ui.screens.shouldReloadPlaylists
 import com.music.bitchord.ui.screens.playlistAction
+import com.music.bitchord.ui.canRefreshSuggestions
+import com.music.bitchord.ui.screens.SuggestedRefreshAction
 import com.music.bitchord.ui.screens.PlaylistAction
 import com.music.bitchord.ui.screens.DetailScreen
 import com.music.bitchord.ui.screens.sortedForDetail
@@ -613,6 +615,7 @@ private data class AppMessages(
     val songAddedToPlaylistMessage: String,
     val songAlreadyInPlaylistMessage: String,
     val playlistSongFailedTemplate: String,
+    val suggestionsRefreshFailedMessage: String,
     val genericFailedMessage: String,
     val spotifyImportFallbackTemplate: String,
     val spotifyImportDoneTemplate: String,
@@ -649,6 +652,7 @@ private fun appMessages() = AppMessages(
     songAddedToPlaylistMessage = stringResource(R.string.song_added_to_playlist),
     songAlreadyInPlaylistMessage = stringResource(R.string.song_already_in_playlist),
     playlistSongFailedTemplate = stringResource(R.string.playlist_song_failed),
+    suggestionsRefreshFailedMessage = stringResource(R.string.suggestions_refresh_failed),
     genericFailedMessage = stringResource(R.string.failed),
     spotifyImportFallbackTemplate = stringResource(R.string.spotify_import_local_fallback),
     spotifyImportDoneTemplate = stringResource(R.string.spotify_import_done),
@@ -3910,6 +3914,15 @@ private fun BitChordApp(
                                     playlistAction = action,
                                     onAddSongs = { addingSongs = true },
                                     suggestedState = { id -> viewModel.suggestedAdds.state(page.browseId to id) },
+                                    suggestedRefresh = SuggestedRefreshAction(viewModel.suggestedRefresh.loading(page.browseId)) {
+                                        viewModel.refreshSuggested(page.browseId) {
+                                            showQueueNotice(appText.suggestionsRefreshFailedMessage)
+                                        }
+                                    }.takeIf {
+                                        page.canRefreshSuggestions(ownership[page.browseId]) &&
+                                            (page.suggestedSongs.isNotEmpty() ||
+                                                viewModel.suggestedRefresh.offered(page.browseId))
+                                    },
                                     onAddSuggested = { song ->
                                         viewModel.addSuggestedSong(page.browseId, song) {
                                             showQueueNotice(appText.playlistSongFailedTemplate.format(appText.resourceLocale, song.title))

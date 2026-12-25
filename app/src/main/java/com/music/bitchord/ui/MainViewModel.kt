@@ -68,6 +68,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.SongMenu
 import com.music.bitchord.data.model.SubscriptionState
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.ui.screens.AddRow
 import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.EntityType
@@ -1000,6 +1001,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     internal var suggestedAdds = SuggestedAdds()
         private set
+    internal val suggestedRefresh = SuggestedRefresh()
     private var playlistSession = PlaylistSession()
 
     internal fun playlistRevision(id: String) = playlistSession.revision(id)
@@ -1391,6 +1393,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun addSuggestedSong(browseId: String, song: Song, onFailure: () -> Unit) {
         val local = LocalPlaylistStore.getPlaylist(browseId) != null
         if (!local && !requireSignIn()) return
+        // Remembered before the add takes the row away, so Refresh stays and
+        // doesn't offer the song again.
+        _detailStack.value.lastOrNull { it.browseId == browseId }
+            ?.let { suggestedRefresh.seen(browseId, it.suggestedSongs + song) }
         val session = suggestedAdds
         session.start(
             viewModelScope, browseId to song.videoId,
@@ -1410,6 +1416,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             },
             fail = { if (session === suggestedAdds) onFailure() },
+        )
+    }
+
+    /** Swaps the rows under "Suggested" for new ones — see [SuggestedRefresh]. */
+    fun refreshSuggested(browseId: String, onFailure: () -> Unit) {
+        val page = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return
+        val noTracks = text(R.string.no_tracks_here)
+        val songs = page.editableRows(noTracks) ?: return
+        suggestedRefresh.start(
+            viewModelScope, browseId, page.suggestedSongs,
+            load = { shown ->
+                com.music.bitchord.data.PlaylistSuggestions.refresh(songs, page.suggestedSongs, shown) { videoId ->
+                    YtMusicRepository.radio(videoId).getOrNull()
+                }
+            },
+            apply = { batch ->
+                _detailStack.value = _detailStack.value.map { copy ->
+                    val rows = copy.takeIf { it.browseId == browseId }?.editableRows(noTracks)
+                        ?: return@map copy
+                    val adding = copy.suggestedSongs.filter {
+                        suggestedAdds.state(browseId to it.videoId) != AddRow.Ready
+                    }
+                    // What fillIn brought while this was loading has been seen too.
+                    suggestedRefresh.seen(browseId, copy.suggestedSongs)
+                    copy.copy(suggestedSongs = suggestedRefresh.rows(batch.songs, rows, adding))
+                }
+            },
+            fail = onFailure,
         )
     }
 
@@ -1637,6 +1671,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        viewModelScope.launch {
+            _detailStack.collect { stack -> suggestedRefresh.retain(stack.mapTo(HashSet()) { it.browseId }) }
+        }
         startSearchPipeline()
         startSuggestPipeline()
         startTypeaheadMediaPipeline()
@@ -3203,7 +3240,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         thumbnailUrl = artwork ?: it.thumbnailUrl,
                         title = name ?: it.title,
                         subtitle = credit ?: it.subtitle,
-                        suggestedSongs = suggested,
+                        // Opened again from inside itself: the copies keep one list.
+                        suggestedSongs = _detailStack.value
+                            .firstOrNull { open ->
+                                suggestedRefresh.refreshed(browseId) &&
+                                    open.browseId == browseId && open.songs !is UiState.Loading
+                            }
+                            ?.suggestedSongs ?: suggested,
                         continuation = more,
                         library = library,
                         description = description,
@@ -3242,7 +3285,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun suggestFor(browseId: String) {
         val page = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return
-        if (page.suggestedSongs.isNotEmpty()) return
+        if (page.suggestedSongs.isNotEmpty() || suggestedRefresh.refreshed(browseId)) return
         val songs = (page.songs as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             val picks = com.music.bitchord.data.PlaylistSuggestions.pick(songs) { videoId ->
@@ -3523,7 +3566,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     progressed = true
                     current.copy(
                         songs = UiState.Success(existing + added),
-                        suggestedSongs = current.suggestedSongs + addedSuggested,
+                        suggestedSongs = suggestedRefresh.append(browseId, current.suggestedSongs, addedSuggested),
                         continuation = fetched.continuation,
                     )
                 }
@@ -4033,6 +4076,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         LikeState.clear()
         _playlistsLoading.value = false
         suggestedAdds = SuggestedAdds()
+        suggestedRefresh.drop()
         playlistSession = PlaylistSession()
         _playlists.value = emptyList()
         _playlistOwned.value = emptyMap()
@@ -4101,6 +4145,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         LikeState.clear()
         _playlistsLoading.value = false
         suggestedAdds = SuggestedAdds()
+        suggestedRefresh.drop()
         playlistSession = PlaylistSession()
         _playlists.value = emptyList()
         _playlistOwned.value = emptyMap()

@@ -7,6 +7,7 @@ import com.music.bitchord.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
@@ -85,6 +86,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.draw.alpha
@@ -322,6 +324,8 @@ fun DetailScreen(
     onArtistClick: (String, String) -> Unit,
     onAddSuggested: (Song) -> Unit,
     suggestedState: (String) -> AddRow = { AddRow.Ready },
+    /** Refresh under "Suggested"; null on pages that don't offer it. */
+    suggestedRefresh: SuggestedRefreshAction? = null,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -875,7 +879,7 @@ fun DetailScreen(
                     if (!reduced && playlistRows) taps[song.videoId] = Unit
                 },
                 downloadedTint = downloadedTint,
-                refresh = null,
+                refresh = suggestedRefresh,
             )
 
             // Albums / Singles & EPs carousels (artist pages).
@@ -2163,7 +2167,7 @@ private fun CompactSongRow(
 }
 
 /** The Refresh button under "Suggested". */
-internal class SuggestedRefreshAction(val loading: Boolean, val onRefresh: () -> Unit)
+class SuggestedRefreshAction(val loading: Boolean, val onRefresh: () -> Unit)
 
 /** The "Suggested" part of a playlist page. */
 internal fun LazyListScope.suggestedSection(
@@ -2180,7 +2184,9 @@ internal fun LazyListScope.suggestedSection(
     downloadedTint: Color? = null,
     refresh: SuggestedRefreshAction? = null,
 ) {
-    if (suggested.isEmpty()) return
+    // A filtered list is a search of what is here, not a place to ask for more.
+    val more = refresh.takeIf { query.isBlank() }
+    if (suggested.isEmpty() && more == null) return
     item(key = "suggested-heading") {
         Box(suggestedMotion(moving)) {
             SectionHeading(stringResource(R.string.suggested), palette)
@@ -2209,6 +2215,31 @@ internal fun LazyListScope.suggestedSection(
                 thickness = 0.5.dp,
                 color = palette.divider,
             )
+        }
+    }
+    if (more != null) {
+        item(key = "refresh-suggested") { SuggestedRefreshButton(more, palette.accent) }
+    }
+}
+
+@Composable
+private fun SuggestedRefreshButton(action: SuggestedRefreshAction, accent: Color) {
+    val label = stringResource(R.string.refresh)
+    Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .testTag("refresh-suggested")
+                .heightIn(min = 48.dp)
+                .widthIn(min = 128.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.16f))
+                .clickable(enabled = !action.loading, role = Role.Button, onClick = action.onRefresh)
+                .semantics { if (action.loading) contentDescription = label }
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (action.loading) SuggestedAddDots(accent)
+            else Text(label, style = MaterialTheme.typography.titleMedium, color = accent)
         }
     }
 }

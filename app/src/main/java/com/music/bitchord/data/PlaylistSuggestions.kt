@@ -51,7 +51,28 @@ object PlaylistSuggestions {
         shown: List<Song>,
         random: Random = Random.Default,
         radio: suspend (videoId: String) -> List<Song>?,
-    ): Batch? = null
+    ): Batch? {
+        suspend fun stations(seeds: List<Song>): List<List<Song>?> = coroutineScope {
+            seeds.map { seed -> async { radio(seed.videoId) } }.awaitAll()
+        }
+        val onScreen = current.ifEmpty { shown }
+        val first = seeds(playlist, random).ifEmpty { seeds(onScreen, random) }
+        val answered = stations(first)
+        // All failed is no connection; one that answered is something to work with.
+        if (answered.all { it == null }) return null
+        val seen = playlist + shown + current
+        var heard = answered.filterNotNull()
+        var picks = merge(heard, seen)
+        if (picks.isEmpty()) {
+            val asked = first.mapTo(HashSet()) { it.videoId }
+            heard = heard + stations(seeds(onScreen, random).filterNot { it.videoId in asked }).filterNotNull()
+            picks = merge(heard, seen)
+        }
+        if (picks.isNotEmpty()) return Batch(picks)
+        // Start over, still preferring songs other than the ones on screen.
+        val again = merge(heard, playlist + current).ifEmpty { merge(heard, playlist) }
+        return again.takeIf { it.isNotEmpty() }?.let { Batch(it, startedOver = true) }
+    }
 
     /**
      * The newest playable track, then others picked at random. Only tracks
