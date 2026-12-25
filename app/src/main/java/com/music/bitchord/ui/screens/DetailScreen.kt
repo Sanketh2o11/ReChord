@@ -70,7 +70,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.HorizontalDivider
@@ -2238,6 +2237,7 @@ private fun SuggestedRefreshButton(action: SuggestedRefreshAction) {
             modifier = Modifier
                 .testTag("refresh-suggested")
                 .heightIn(min = 48.dp)
+                .widthIn(min = 112.dp)
                 .clip(CircleShape)
                 .lightGlass()
                 .clickable(enabled = !action.loading, role = Role.Button) {
@@ -2249,14 +2249,12 @@ private fun SuggestedRefreshButton(action: SuggestedRefreshAction) {
             contentAlignment = Alignment.Center,
         ) {
             // Still laid out under the dots, so the pill keeps its size.
-            Row(
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                color = content,
                 modifier = if (action.loading) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(label, style = MaterialTheme.typography.titleMedium, color = content)
-            }
+            )
             if (action.loading) SuggestedAddDots(content)
         }
     }
