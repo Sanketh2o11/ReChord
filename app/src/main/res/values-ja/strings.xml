@@ -55,6 +55,7 @@
     <string name="liked_tab">高く評価</string>
     <string name="search_for_song">曲を検索</string>
     <string name="no_suggestions">おすすめはまだありません</string>
+    <string name="more_from">%1$sの他の曲</string>
     <string name="refresh">更新</string>
     <string name="suggestions_refresh_failed">新しいおすすめを読み込めませんでした</string>
     <string name="song_count">%1$d曲</string>

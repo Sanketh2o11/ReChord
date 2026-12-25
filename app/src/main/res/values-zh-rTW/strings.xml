@@ -55,6 +55,7 @@
     <string name="liked_tab">喜歡</string>
     <string name="search_for_song">搜尋歌曲</string>
     <string name="no_suggestions">目前沒有推薦</string>
+    <string name="more_from">%1$s 的更多歌曲</string>
     <string name="refresh">重新整理</string>
     <string name="suggestions_refresh_failed">無法載入新的建議</string>
     <string name="song_count">%1$d 首歌曲</string>

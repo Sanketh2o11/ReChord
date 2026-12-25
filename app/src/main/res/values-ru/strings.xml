@@ -58,6 +58,7 @@
     <string name="liked_tab">Понравившиеся</string>
     <string name="search_for_song">Найти песню</string>
     <string name="no_suggestions">Пока нет рекомендаций</string>
+    <string name="more_from">Ещё: %1$s</string>
     <string name="refresh">Обновить</string>
     <string name="suggestions_refresh_failed">Не удалось загрузить новые рекомендации</string>
     <string name="song_count">%1$d песня</string>

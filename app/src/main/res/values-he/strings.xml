@@ -58,6 +58,7 @@
     <string name="liked_tab">שאהבתי</string>
     <string name="search_for_song">חיפוש שיר</string>
     <string name="no_suggestions">אין עדיין הצעות</string>
+    <string name="more_from">עוד מ-%1$s</string>
     <string name="refresh">רענון</string>
     <string name="suggestions_refresh_failed">לא ניתן היה לטעון הצעות חדשות</string>
     <string name="song_count">%1$d שיר</string>

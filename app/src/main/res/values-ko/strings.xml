@@ -75,6 +75,7 @@
     <string name="liked_tab">좋아요</string>
     <string name="search_for_song">노래 검색</string>
     <string name="no_suggestions">아직 추천이 없습니다</string>
+    <string name="more_from">%1$s의 다른 곡</string>
     <string name="refresh">새로고침</string>
     <string name="suggestions_refresh_failed">새 추천을 불러올 수 없습니다</string>
     <string name="song_count">%1$d곡</string>

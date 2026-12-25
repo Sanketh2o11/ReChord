@@ -57,6 +57,7 @@
     <string name="liked_tab">J’aime</string>
     <string name="search_for_song">Rechercher un titre</string>
     <string name="no_suggestions">Aucune suggestion pour le moment</string>
+    <string name="more_from">Plus de %1$s</string>
     <string name="refresh">Actualiser</string>
     <string name="suggestions_refresh_failed">Impossible de charger de nouvelles suggestions</string>
     <string name="song_count">%1$d chanson</string>

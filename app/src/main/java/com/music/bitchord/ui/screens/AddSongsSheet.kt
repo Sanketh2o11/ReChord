@@ -29,6 +29,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -120,6 +129,11 @@ internal fun addRow(existing: Boolean, pending: AddRow?, rating: LikeStatus? = n
 internal fun addResult(added: Int, duplicate: Int, failed: Int) =
     if (failed == 0 && (added > 0 || duplicate > 0)) AddRow.Added else AddRow.Ready
 
+/** How long the tick stays on a search row before the new tabs take over. */
+private const val TICK_MILLIS = 400L
+private val CHIP_MAX_WIDTH = 232.dp
+private val CHIP_PEEK = 40.dp
+
 private suspend fun searchSongs(query: String) =
     YtMusicRepository.search(query, SearchFilter.SONGS).map { results ->
         results.mapNotNull {
@@ -130,6 +144,12 @@ private suspend fun searchSongs(query: String) =
             }
         }.distinctBy { it.videoId }
     }
+
+/**
+ * The tabs brought by one add from search: [query] is what was searched at the
+ * tap, [skip] what was already added here when they appeared.
+ */
+private class AfterAdd(val tabs: List<AddTab>, val query: String, val skip: Set<String> = emptySet())
 
 /**
  * The full-screen "Add songs" page: tabs of songs worth adding to one playlist,
@@ -154,6 +174,7 @@ internal fun AddSongsScreen(
     suggest: suspend (playlist: List<Song>, liked: Set<String>) -> Result<List<Song>> = ::suggestSongs,
     recent: suspend () -> Result<List<Song>> = ::recentSongs,
     likedSongs: suspend (token: String?) -> Result<SongBatch> = ::likedBatch,
+    newSongs: suspend (AddTab, token: String?) -> Result<SongBatch> = { tab, token -> afterAddBatch(tab, token) },
 ) {
     // A write can finish after dismissal. Keep it guarded across quick reopens.
     val pending = remember { mutableStateMapOf<String, AddRow>() }
@@ -185,11 +206,18 @@ internal fun AddSongsScreen(
                 AddTab.Suggested -> suggest(opened[0].orEmpty(), likedAtOpen).map { SongBatch(it) }
                 AddTab.Recent -> recent().map { SongBatch(it) }
                 AddTab.Liked -> likedSongs(token)
+                is AddTab.Similar, is AddTab.Album, is AddTab.Artist -> newSongs(tab, token)
             }
         }
     }
-    var tab by remember { mutableStateOf(AddTab.Suggested) }
-    val scrolls = AddTab.entries.associateWith { key(it) { rememberLazyListState() } }
+    var tab by remember { mutableStateOf<AddTab>(AddTab.Suggested) }
+    val scrolls = addTabs(likedPage = false).associateWith { key(it) { rememberLazyListState() } }
+    var after by remember { mutableStateOf<AfterAdd?>(null) }
+    // Loading ahead for the last search row tapped, until its add answers.
+    val coming = remember { arrayOfNulls<AfterAdd>(1) }
+    // Set while the tick shows on the search row, before the search is cleared.
+    var leaving by remember { mutableStateOf<AfterAdd?>(null) }
+    val newScrolls = remember(after) { after?.tabs.orEmpty().associateWith { LazyListState() } }
     LaunchedEffect(tab, held != null) {
         if (held != null) tabs.show(tab)
     }
@@ -216,10 +244,10 @@ internal fun AddSongsScreen(
     val rowState: (String) -> AddRow = remember {
         { id -> addRow(id in latestIds, pending[id] ?: confirmed[id], latestRatings[id]) }
     }
-    val add: (Song) -> Unit = remember {
-        add@{ song ->
+    val start: (Song, (Boolean) -> Unit) -> Unit = remember {
+        start@{ song, done ->
             val id = song.videoId
-            if (rowState(id) != AddRow.Ready) return@add
+            if (rowState(id) != AddRow.Ready) return@start
             pending[id] = AddRow.Adding
             if (failure == song) failure = null
             latestOnAdd(song) { added, duplicate, failed ->
@@ -227,6 +255,34 @@ internal fun AddSongsScreen(
                 pending.remove(id)
                 confirmed[id] = state
                 if (state == AddRow.Ready) failure = song
+                done(state == AddRow.Added)
+            }
+        }
+    }
+    val add: (Song) -> Unit = remember { { song -> start(song) {} } }
+    val addFromSearch: (Song) -> Unit = remember {
+        add@{ song ->
+            if (rowState(song.videoId) != AddRow.Ready) return@add
+            // The last tap wins: give up on an earlier add still to answer.
+            coming[0]?.let { tabs.drop(it.tabs - after?.tabs.orEmpty().toSet()) }
+            leaving = null
+            val next = AfterAdd(afterAddTabs(song), input.trim())
+            coming[0] = next
+            next.tabs.forEach(tabs::show)
+            start(song) answered@{ added ->
+                if (coming[0] !== next) return@answered
+                coming[0] = null
+                val shown = after?.tabs.orEmpty()
+                if (!added) {
+                    tabs.drop(next.tabs - shown.toSet())
+                    return@answered
+                }
+                val skip = confirmed.filterValues { it == AddRow.Added }.keys.toSet()
+                val arrived = AfterAdd(next.tabs, next.query, skip)
+                after = arrived
+                tabs.drop(shown - next.tabs.toSet())
+                tab = next.tabs.first()
+                if (input.trim() == next.query) leaving = arrived
             }
         }
     }
@@ -238,17 +294,37 @@ internal fun AddSongsScreen(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         FullScreenWindow(lightBars = colors.background.luminance() > 0.5f)
+        // Inside the dialog, so these are the search field's own focus and keyboard.
+        val focus = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
+        LaunchedEffect(leaving) {
+            val arrived = leaving ?: return@LaunchedEffect
+            delay(TICK_MILLIS)
+            if (input.trim() == arrived.query) {
+                focus.clearFocus()
+                keyboard?.hide()
+                input = ""
+            }
+            leaving = null
+        }
         Surface(Modifier.fillMaxSize(), color = colors.background, contentColor = colors.onBackground) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Header(playlistName, colors, onDismiss)
-                if (query.isEmpty()) TabChips(addTabs(liked), tab, colors) { tab = it }
+                if (query.isEmpty()) {
+                    // A one-song album goes once known, but never from under the user.
+                    val newTabs = after?.tabs.orEmpty().filterNot {
+                        it is AddTab.Album && it != tab && albumHasNoOtherSong(tabs[it], it.videoId)
+                    }
+                    TabChips(addTabs(liked, newTabs), tab, colors) { tab = it }
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (query.isEmpty()) {
                         val loaded = tabs[tab]
-                        val rows = remember(loaded?.songs, held) {
-                            offeredSongs(loaded?.songs.orEmpty(), held.orEmpty())
+                        val skip = after?.takeIf { tab in it.tabs }?.skip.orEmpty()
+                        val rows = remember(loaded?.songs, held, skip) {
+                            offeredSongs(loaded?.songs.orEmpty(), held.orEmpty() + skip)
                         }
-                        val scroll = scrolls.getValue(tab)
+                        val scroll = scrolls[tab] ?: newScrolls.getValue(tab)
                         val nearEnd by remember(scroll) {
                             derivedStateOf {
                                 val layout = scroll.layoutInfo
@@ -283,7 +359,7 @@ internal fun AddSongsScreen(
                             else -> key(query, retry) {
                                 SongRows(
                                     response.getOrThrow(), rememberLazyListState(), colors,
-                                    currentSong, isPlaying, rowState, add, play,
+                                    currentSong, isPlaying, rowState, addFromSearch, play,
                                 )
                             }
                         }
@@ -386,6 +462,7 @@ private fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /** The Home page's chips, in the page's own colours. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TabChips(tabs: List<AddTab>, selected: AddTab, palette: ArtworkPalette, onSelect: (AddTab) -> Unit) {
     Row(
@@ -396,8 +473,17 @@ private fun TabChips(tabs: List<AddTab>, selected: AddTab, palette: ArtworkPalet
             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        tabs.forEach { tab ->
+        tabs.forEach { tab -> key(tab) {
             val isSelected = tab == selected
+            val inView = remember { BringIntoViewRequester() }
+            var size by remember { mutableStateOf(IntSize.Zero) }
+            val peek = with(LocalDensity.current) { CHIP_PEEK.toPx() }
+            LaunchedEffect(isSelected, size) {
+                // A little wider than the chip, so its neighbours show too.
+                if (isSelected && size != IntSize.Zero) {
+                    inView.bringIntoView(Rect(-peek, 0f, size.width + peek, size.height.toFloat()))
+                }
+            }
             val fill by animateColorAsState(
                 if (isSelected) palette.onBackground else palette.onBackground.copy(alpha = 0.1f),
                 label = "addTabFill",
@@ -405,6 +491,9 @@ private fun TabChips(tabs: List<AddTab>, selected: AddTab, palette: ArtworkPalet
             Box(
                 Modifier
                     .height(34.dp)
+                    .widthIn(max = CHIP_MAX_WIDTH)
+                    .bringIntoViewRequester(inView)
+                    .onSizeChanged { size = it }
                     .clip(CircleShape)
                     .background(fill)
                     .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
@@ -412,13 +501,14 @@ private fun TabChips(tabs: List<AddTab>, selected: AddTab, palette: ArtworkPalet
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    stringResource(tab.label),
+                    tab.labelArg?.let { stringResource(tab.label, it) } ?: stringResource(tab.label),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (isSelected) palette.background else palette.onBackground,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
+        } }
     }
 }
 

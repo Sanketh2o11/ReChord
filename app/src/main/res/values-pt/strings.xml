@@ -58,6 +58,7 @@
     <string name="liked_tab">Curtidas</string>
     <string name="search_for_song">Procurar uma música</string>
     <string name="no_suggestions">Ainda não há sugestões</string>
+    <string name="more_from">Mais de %1$s</string>
     <string name="refresh">Atualizar</string>
     <string name="suggestions_refresh_failed">Não foi possível carregar novas sugestões</string>
     <string name="song_count">%1$d música</string>
