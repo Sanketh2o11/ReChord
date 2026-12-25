@@ -55,6 +55,8 @@
     <string name="liked_tab">ที่ชอบ</string>
     <string name="search_for_song">ค้นหาเพลง</string>
     <string name="no_suggestions">ยังไม่มีคำแนะนำ</string>
+    <string name="similar_songs">เพลงที่คล้ายกัน</string>
+    <string name="more_results">ผลการค้นหาเพิ่มเติม</string>
     <string name="refresh">รีเฟรช</string>
     <string name="suggestions_refresh_failed">โหลดคำแนะนำใหม่ไม่ได้</string>
     <string name="song_count">%1$d เพลง</string>

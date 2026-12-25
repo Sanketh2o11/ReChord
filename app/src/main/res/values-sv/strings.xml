@@ -79,6 +79,8 @@
     <string name="liked_tab">Gillade</string>
     <string name="search_for_song">Sök efter en låt</string>
     <string name="no_suggestions">Inga förslag ännu</string>
+    <string name="similar_songs">Liknande låtar</string>
+    <string name="more_results">Fler resultat</string>
     <string name="refresh">Uppdatera</string>
     <string name="suggestions_refresh_failed">Det gick inte att läsa in nya förslag</string>
     <string name="song_count">%1$d låt</string>

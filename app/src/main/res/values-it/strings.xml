@@ -70,6 +70,8 @@
     <string name="liked_tab">Mi piace</string>
     <string name="search_for_song">Cerca un brano</string>
     <string name="no_suggestions">Ancora nessun suggerimento</string>
+    <string name="similar_songs">Brani simili</string>
+    <string name="more_results">Altri risultati</string>
     <string name="refresh">Aggiorna</string>
     <string name="suggestions_refresh_failed">Impossibile caricare nuovi suggerimenti</string>
     <string name="song_count">%1$d brano</string>

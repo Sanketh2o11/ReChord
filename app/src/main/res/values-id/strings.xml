@@ -55,6 +55,8 @@
     <string name="liked_tab">Disukai</string>
     <string name="search_for_song">Cari lagu</string>
     <string name="no_suggestions">Belum ada saran</string>
+    <string name="similar_songs">Lagu serupa</string>
+    <string name="more_results">Hasil lainnya</string>
     <string name="refresh">Muat ulang</string>
     <string name="suggestions_refresh_failed">Tidak dapat memuat saran baru</string>
     <string name="song_count">%1$d lagu</string>
