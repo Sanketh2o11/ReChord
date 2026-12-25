@@ -2,12 +2,7 @@
   <a href="https://sanketh2o11.github.io/ReChord/"><img src="docs/readme-hero.webp" alt="ReChord. For the songs you come back to. Five screens: Replay, Home, Now Playing, Lyrics and Library."></a>
 </p>
 
-<h3 align="center">YouTube Music and the songs on your phone, in one queue.</h3>
-
-<p align="center">
-  <a href="https://github.com/Sanketh2o11/ReChord/releases/download/v1.13/ReChord-v1.13.apk"><img src="docs/download.png" width="238" alt="Download ReChord 1.13 for Android"></a><br>
-  <sub>Android 8.0 or later · Free and open source</sub>
-</p>
+<h3 align="center">A YouTube Music client and local music player for Android</h3>
 
 <p align="center">
   <a href="https://github.com/Sanketh2o11/ReChord/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Sanketh2o11/ReChord?style=flat&amp;color=80ffda&amp;labelColor=101526"></a>
@@ -16,69 +11,42 @@
 </p>
 
 <p align="center">
-  <a href="#features"><b>Features</b></a> ·
-  <a href="#install"><b>Install</b></a> ·
-  <a href="https://github.com/Sanketh2o11/ReChord/releases/latest"><b>What’s new</b></a> ·
-  <a href="https://sanketh2o11.github.io/ReChord/"><b>Website</b></a> ·
-  <a href="#help"><b>Help</b></a>
+  <a href="https://github.com/Sanketh2o11/ReChord/releases/download/v1.13/ReChord-v1.13.apk"><img src="docs/download.png" width="238" alt="Download ReChord 1.13 for Android"></a>
 </p>
 
----
+> [!IMPORTANT]
+> ReChord is not affiliated with, endorsed by, or connected to YouTube or Google.
+
+## About
+
+ReChord puts YouTube Music and the songs saved on your phone in one app. Search for a song, start a radio from it, or sign in to see your own playlists and likes. The MP3s you've kept for years play right alongside them, in the same queue.
+
+The player takes its colours from the album cover, the lyrics light up as they're sung, and Replay keeps count of what you listened to most.
 
 ## Features
 
-<table>
-<tr>
-<td width="50%" valign="top">
+### Listening
+- **Lyrics that follow the song.** Many songs light up word by word. You can translate them, or share your favourite lines as a picture.
+- **Smooth transitions.** Set a crossfade yourself, or let Automix listen to both songs and blend them for you.
+- **Equalizer.** Seven bands, a balance slider, and separate sound quality for Wi-Fi and mobile data.
+- **Offline songs.** Save songs, albums or whole playlists. Saved playlists can pick up newly added songs on their own.
+- **Sleep timer.** Fades the music out instead of cutting it off.
 
-#### Listen
+### Your library
+- **Quick playlists.** Tap **+** in a playlist to add from suggestions, songs you played recently, or search.
+- **Spotify import.** Paste a link to a public playlist and ReChord finds the songs on YouTube Music.
+- **Replay.** Your top songs, artists and albums by week, month or year, with cards you can share.
 
-- YouTube Music and your own files together
-- Synced lyrics you can translate
-- Crossfade, Automix and an equalizer
-- Songs saved for offline
+### Everywhere else
+- **Android Auto.** Your library on the car screen, with controls made for driving.
+- **Casting.** Play on a Chromecast or a Google Cast speaker.
+- **Listen together.** Start a party, share the six-character code, and everyone hears the same song in time.
+- **Widgets and Discord.** Three home screen widgets, and your current song on your Discord profile.
+- **Your own look.** Nine app icons, three player themes and animated covers. The app speaks 19 languages.
 
-</td>
-<td width="50%" valign="top">
+## Download
 
-#### Collect
-
-- Tap **+** to fill a playlist from suggestions, recent plays or search
-- Like a song right from the mini player
-- Bring in a public Spotify playlist with its link
-- See your top songs and artists in Replay
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-#### Take it along
-
-- Android Auto in the car
-- Chromecast and Google Cast speakers
-- A lock screen player and home screen widgets
-- Listen together with friends, using a party code
-
-</td>
-<td width="50%" valign="top">
-
-#### Make it yours
-
-- Nine app icons
-- Discord status, Last.fm and ListenBrainz
-- Separate sound quality for Wi-Fi and mobile data
-- 19 languages
-
-</td>
-</tr>
-</table>
-
-## Install
-
-1. **[Download ReChord](https://github.com/Sanketh2o11/ReChord/releases/download/v1.13/ReChord-v1.13.apk)** on your Android phone or tablet.
-2. Open the file and tap **Install**. If Android asks, allow your browser to install apps.
-3. For later versions, update from inside the app. Don’t uninstall first, or you’ll lose your data.
+Get the latest APK from [Releases](https://github.com/Sanketh2o11/ReChord/releases/latest). It needs Android 8.0 or later. New versions show up inside the app, so you only do this once.
 
 <details>
 <summary><b>Want a smaller download?</b></summary>
@@ -112,18 +80,18 @@ The APKs land in `app/build/outputs/apk/dev/debug/` and install next to the rele
 
 </details>
 
-## Help
+## Contributing
 
-Something not working, or an idea to share? [Open an issue](https://github.com/Sanketh2o11/ReChord/issues/new/choose). If ReChord won’t install, include your phone model, Android version, the file you chose and the exact error.
+Found a bug or have an idea? [Open an issue](https://github.com/Sanketh2o11/ReChord/issues/new/choose). If you want to work on the code, read the [contributing guide](CONTRIBUTING.md) first. For security problems, see [SECURITY.md](SECURITY.md).
 
-Want to pitch in? Start with the [contributing guide](CONTRIBUTING.md). For security problems, see [SECURITY.md](SECURITY.md).
+## Credits
 
----
+ReChord is a fork of [BitChord](https://github.com/TeamBitChord/BitChord) by kushagrasinghx and contributors. The original credits are [here](docs/upstream/README.md).
 
-<p align="center">
-  <sub>Based on <a href="https://github.com/TeamBitChord/BitChord">BitChord</a> by kushagrasinghx and contributors · <a href="docs/upstream/README.md">Original credits</a> · <a href="LICENSE">GNU GPL v3</a></sub>
-</p>
+## Disclaimer
 
-<p align="center">
-  <sub>ReChord is an independent project for education and personal research. It hosts no music and is not affiliated with Google, YouTube Music, Spotify, Deezer or Telegram. Follow copyright law and the terms of the services you use, including <a href="https://www.youtube.com/t/terms">YouTube’s Terms of Service</a>.</sub>
-</p>
+ReChord hosts no music. It is an independent project made for education and personal research, and it is not affiliated with Google, YouTube Music, Spotify, Deezer or Telegram. You are responsible for following copyright law and [YouTube's Terms of Service](https://www.youtube.com/t/terms).
+
+## License
+
+[GNU General Public License v3.0](LICENSE)
