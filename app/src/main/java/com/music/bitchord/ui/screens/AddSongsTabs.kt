@@ -58,7 +58,7 @@ internal class AddTabs(
                 ensureActive()
                 val before = loaded[tab]?.songs.orEmpty()
                 loaded[tab] = result.fold(
-                    onSuccess = { TabSongs(before + it.songs, it.next) },
+                    onSuccess = { TabSongs((before + it.songs).distinctBy(Song::videoId), it.next) },
                     onFailure = { TabSongs(before, token, failed = true) },
                 )
             } finally {
