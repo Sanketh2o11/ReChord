@@ -16,7 +16,7 @@ Play YouTube Music and the songs on your phone in one queue. Follow synced lyric
 [Explore ReChord](https://sanketh2o11.github.io/ReChord/)
 
 <p align="center">
-  <a href="https://github.com/Sanketh2o11/ReChord/releases/download/v1.12/ReChord-v1.12.apk"><img src="docs/download.png" width="238" alt="Download ReChord 1.12 for Android (universal APK)"></a><br>
+  <a href="https://github.com/Sanketh2o11/ReChord/releases/download/v1.13/ReChord-v1.13.apk"><img src="docs/download.png" width="238" alt="Download ReChord 1.13 for Android (universal APK)"></a><br>
   <sub>Universal APK · Android 8.0+ · <a href="https://github.com/Sanketh2o11/ReChord/releases/latest">Smaller APKs</a> · <a href="https://github.com/Sanketh2o11/ReChord/releases">Release notes</a></sub>
 </p>
 
