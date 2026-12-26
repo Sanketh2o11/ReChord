@@ -50,6 +50,9 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,9 +66,6 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.ui.player.PlayerDock
-import com.music.bitchord.ui.player.PlayerSkipGlyph
-import com.music.bitchord.ui.player.PlayerSkipMotion
-import com.music.bitchord.ui.player.rememberPlayerSkipMotion
 import com.music.bitchord.ui.player.PlayerPlayPauseGlyph
 import com.music.bitchord.ui.player.rememberPlayerPlayPauseMotion
 import com.music.bitchord.ui.player.AndroidMusicVideo
@@ -87,7 +87,7 @@ import kotlin.math.sqrt
 private val GLYPH_SLOT = 40.dp
 
 /**
- * The play and skip glyphs themselves.
+ * The play glyph itself.
  *
  * Deliberately grown inside [GLYPH_SLOT] rather than by growing the slot: the
  * slot is level with the 40dp artwork opposite it, and it is the taller of the
@@ -101,16 +101,8 @@ private val GLYPH_SIZE = 32.dp
 private val SPINNER_SIZE = 22.dp
 
 /**
- * The gap between the two transport controls.
- *
- * Material asks for at least 8dp between adjacent touch targets, and these had
- * none: two [GLYPH_SLOT] boxes sharing an edge, so the boundary between "pause"
- * and "skip" was a line with nothing either side of it. What space there looked
- * to be was only the margin each glyph keeps inside its own slot, and a thumb
- * lands on a target's edge far more often than it lands on a glyph's.
- *
- * Taken from the title's width rather than the bar's height, so nothing above
- * or below it moves.
+ * The gap between the heart and play/pause: Material asks for at least 8dp
+ * between adjacent touch targets.
  */
 private val TRANSPORT_GAP = 8.dp
 
@@ -319,6 +311,37 @@ internal fun Modifier.miniPlayerGestures(
 }
 
 /**
+ * Next and previous for TalkBack, which can't make the bar's swipes. A party
+ * whose host holds the controls says so, as a swipe does.
+ */
+@Composable
+internal fun Modifier.miniPlayerSkipActions(
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    locked: Boolean,
+    onBlocked: () -> Unit,
+): Modifier {
+    val haptics = rememberHaptics()
+    val next = stringResource(R.string.widget_next)
+    val previous = stringResource(R.string.widget_previous)
+    fun action(label: String, haptic: Haptic, skip: () -> Unit) = CustomAccessibilityAction(label) {
+        if (locked) {
+            onBlocked()
+        } else {
+            haptics.play(haptic)
+            skip()
+        }
+        true
+    }
+    return semantics {
+        customActions = listOf(
+            action(next, Haptic.SkipNext, onNext),
+            action(previous, Haptic.SkipPrevious, onPrevious),
+        )
+    }
+}
+
+/**
  * The mini player's cover as one end of the player opening and closing — see
  * [PlayerDock]. Shared by both mini-player materials.
  *
@@ -378,7 +401,6 @@ fun MiniPlayer(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
@@ -421,7 +443,8 @@ fun MiniPlayer(
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
-            .clickable(onClick = onExpand),
+            .clickable(onClick = onExpand)
+            .miniPlayerSkipActions(onNext, onPrevious, controlsLocked, onBlockedControl),
     ) {
         Row(
             modifier = Modifier
@@ -511,24 +534,6 @@ fun MiniPlayer(
                     )
                 }
             }
-            Spacer(Modifier.width(TRANSPORT_GAP))
-            // Faded and inert rather than removed while the host holds the
-            // controls, so the bar keeps its shape — see [controlsLocked].
-            IconButton(
-                onClick = {
-                    haptics.play(Haptic.SkipNext)
-                    nextMotion.onTap()
-                    onNext()
-                },
-                enabled = !controlsLocked,
-                modifier = Modifier.size(GLYPH_SLOT),
-            ) {
-                MiniPlayerNextGlyph(
-                    motion = nextMotion,
-                    tint = MaterialTheme.colorScheme.onBackground
-                        .copy(alpha = if (controlsLocked) 0.3f else 1f),
-                )
-            }
         }
     }
 }
@@ -543,28 +548,6 @@ internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?
         AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
     }
 }
-
-/**
- * The full player's skip-forward glyph, at the mini player's scale.
- *
- * Sized against the play glyph beside it the way the full player sizes it
- * against its own play button — about half as wide again and two thirds as
- * tall — and squashed by the same 0.85, so the two players' next buttons
- * read as one glyph at two sizes. Shared with the glass bar's docked player.
- */
-@Composable
-internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
-    PlayerSkipGlyph(
-        motion = motion,
-        contentDescription = stringResource(R.string.widget_next),
-        tint = tint,
-        modifier = Modifier
-            .size(NEXT_GLYPH_SIZE)
-            .graphicsLayer { scaleY = 0.85f },
-    )
-}
-
-private val NEXT_GLYPH_SIZE = 25.dp
 
 @Composable
 internal fun MiniHeart(liked: Boolean, tint: Color, onToggleLike: () -> Unit) {

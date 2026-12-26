@@ -64,7 +64,6 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.ui.player.PlayerDock
-import com.music.bitchord.ui.player.rememberPlayerSkipMotion
 import com.music.bitchord.ui.player.PlayerPlayPauseGlyph
 import com.music.bitchord.ui.player.rememberPlayerPlayPauseMotion
 import com.music.bitchord.ui.player.AndroidMusicVideo
@@ -292,9 +291,9 @@ fun GlassNavBar(
  *
  * Two densities of the same row rather than two components, so the shared
  * element carrying it between the bar's states has one thing to interpolate:
- * [isInline] drops the skip button and draws the play button smaller. The
- * artwork and the type are the same at both, as they are in Apple's accessory,
- * which only changes width between its two placements.
+ * [isInline] draws the play button smaller. The artwork and the type are the
+ * same at both, as they are in Apple's accessory, which only changes width
+ * between its two placements.
  *
  * The content is [MiniPlayer]'s — same artwork, same transport, same haptics —
  * and not Echo's, which reaches into a player connection this app doesn't have.
@@ -325,7 +324,6 @@ private fun GlassNowPlaying(
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
@@ -387,7 +385,8 @@ private fun GlassNowPlaying(
                 interactionSource = pressSource,
                 indication = null,
                 onClick = onExpand,
-            ),
+            )
+            .miniPlayerSkipActions(onNext, onPrevious, controlsLocked, onBlockedControl),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -481,27 +480,6 @@ private fun GlassNowPlaying(
                         contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                         tint = contentColor,
                         modifier = Modifier.size(glyphSize),
-                    )
-                }
-            }
-            // Dropped inline: the collapsed row is sharing its width with the
-            // tab pill and the Search circle, and the title is what has to
-            // survive that, not a second transport button.
-            if (!isInline) {
-                // Glyph centres 44dp apart, as Apple's are.
-                Spacer(Modifier.width(4.dp))
-                IconButton(
-                    onClick = {
-                        haptics.play(Haptic.SkipNext)
-                        nextMotion.onTap()
-                        onNext()
-                    },
-                    enabled = !controlsLocked,
-                    modifier = Modifier.size(glyphSlot),
-                ) {
-                    MiniPlayerNextGlyph(
-                        motion = nextMotion,
-                        tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
                     )
                 }
             }
