@@ -31,7 +31,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.ReChordTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -128,7 +128,7 @@ class LockScreenActivity : ComponentActivity() {
                 onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             }
             BackHandler { dismissToSystemLockScreen() }
-            BitChordTheme(darkTheme = true, font = appFont) {
+            ReChordTheme(darkTheme = true, font = appFont) {
                 LockScreenPlayer(
                     unlockCancels = unlockCancels,
                     onUnlock = ::requestUnlock,
@@ -179,7 +179,7 @@ class LockScreenActivity : ComponentActivity() {
     private fun requestUnlock() = requestUnlock(then = null)
 
     /**
-     * The BitChord button: unlocks as the swipe does, then opens the app.
+     * The ReChord button: unlocks as the swipe does, then opens the app.
      * Where the keyguard won't step aside for this window, the app is started
      * anyway — it waits behind the system lock screen until that is unlocked.
      */

@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.icons.ReChordIcons
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
@@ -209,7 +209,7 @@ fun SettingsScreen(
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
     onWearOs: () -> Unit,
-    /** Opens [ConnectScreen]: the BitChord desktop app on the same network. */
+    /** Opens [ConnectScreen]: the ReChord desktop app on the same network. */
     onConnect: () -> Unit = {},
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
@@ -1118,7 +1118,7 @@ fun SettingsScreen(
             val autoPlayOnBluetoothConnectionTitle = stringResource(R.string.auto_play_on_bluetooth_connection)
             row(autoPlayOnBluetoothConnectionTitle, "bluetooth", "auto", "play") {
                 SettingsRow(
-                    icon = BitChordIcons.BluetoothBroadcast,
+                    icon = ReChordIcons.BluetoothBroadcast,
                     title = autoPlayOnBluetoothConnectionTitle,
                     subtitle = stringResource(R.string.auto_play_on_bluetooth_connection_subtitle),
                     trailing = {
@@ -1160,7 +1160,7 @@ fun SettingsScreen(
                 }
             }
             // The system panel is not listed here as well. A device with a
-            // Dolby or Dirac panel has something BitChord cannot reproduce and
+            // Dolby or Dirac panel has something ReChord cannot reproduce and
             // keeps its row — but one level in, at the foot of the equaliser
             // screen, rather than as a second equaliser entry alongside ours.
             val equalizerTitle = stringResource(R.string.equalizer)

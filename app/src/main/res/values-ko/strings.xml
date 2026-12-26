@@ -48,7 +48,7 @@
     <string name="lyrics_offset">가사 오프셋</string>
     <string name="auto_liked">좋아요 표시한 음악</string>
     <string name="auto_login_title">휴대전화에서 YouTube에 로그인하세요</string>
-    <string name="auto_login_subtitle">로그인하려면 휴대전화에서 BitChord를 여세요</string>
+    <string name="auto_login_subtitle">로그인하려면 휴대전화에서 ReChord를 여세요</string>
     <string name="auto_empty_recents_title">최근 곡 없음</string>
     <string name="auto_empty_recents_subtitle">재생한 곡이 여기에 나타납니다</string>
     <string name="auto_empty_playlists_title">사용할 수 있는 재생목록 없음</string>
@@ -191,7 +191,7 @@
     <string name="widget_previous">이전</string>
     <string name="widget_artwork">앨범 아트</string>
     <string name="widget_nothing_played">아직 재생 안 함</string>
-    <string name="widget_open_bitchord">ReChord 열기</string>
+    <string name="widget_open_rechord">ReChord 열기</string>
     <string name="widget_preview_title">곡 제목</string>
     <string name="widget_preview_artist">아티스트</string>
     <string name="widget_pill_label">지금 재생 4×1</string>
@@ -302,7 +302,7 @@
     <string name="smart_version_alignment_subtitle">오디오 파형을 분석해 재생 위치를 정확하게 맞춥니다</string>
     <string name="equalizer">이퀄라이저</string>
     <string name="equalizer_subtitle">음색, 7밴드 및 좌우 균형</string>
-    <string name="equalizer_footer">시스템으로 출력하기 전에 BitChord에서 음향을 조정합니다.</string>
+    <string name="equalizer_footer">시스템으로 출력하기 전에 ReChord에서 음향을 조정합니다.</string>
     <string name="equalizer_dynamic">동적</string>
     <string name="equalizer_manual">수동</string>
     <string name="equalizer_tone">음색</string>
@@ -487,7 +487,7 @@
     <string name="discord_presence_footer">곡, 재생 위치 또는 재생 상태가 바뀌면 카드가 업데이트됩니다. 재생이 중지되면 카드가 사라집니다.</string>
     <string name="discord_show_audio_quality">오디오 품질 표시</string>
     <string name="discord_show_audio_quality_subtitle">활동 카드에 고해상도 음원, 무손실 및 Dolby 사양 표시</string>
-    <string name="discord_sign_in_footer">로그인 시 Discord의 로그인 페이지를 엽니다. 입력 정보가 BitChord로 넘어가지 않습니다.</string>
+    <string name="discord_sign_in_footer">로그인 시 Discord의 로그인 페이지를 엽니다. 입력 정보가 ReChord로 넘어가지 않습니다.</string>
     <string name="discord_token">Discord 토큰</string>
     <string name="discord_token_description">Discord 계정의 토큰을 붙여넣으세요. 기기 내에서 암호화된 채로 유지되며 Discord로만 전송됩니다.</string>
     <string name="discord_token_rejected">Discord에서 이 토큰을 거부했습니다.</string>
@@ -559,7 +559,7 @@
     <string name="start_radio">라디오 시작</string>
     <string name="shared_link">공유 링크</string>
     <string name="radio_started">%1$s 라디오 시작함</string>
-    <string name="saved_to_bitchord_folder">Music/ReChord에 저장 완료</string>
+    <string name="saved_to_rechord_folder">Music/ReChord에 저장 완료</string>
     <string name="nothing_downloading">다운로드 중인 항목 없음</string>
     <string name="nothing_to_explore">지금은 탐색할 항목 없음</string>
     <string name="no_youtube_music_results">YouTube Music 내 결과 없음</string>
@@ -638,7 +638,7 @@
     <string name="integrate_spotify_canvas">Spotify Canvas 설정</string>
     <string name="lastfm_login">Last.fm 로그인</string>
     <string name="lastfm_login_description">스크로블을 켜려면 Last.fm 계정으로 로그인하세요.</string>
-    <string name="lastfm_waiting_for_approval">Last.fm 페이지에서 BitChord를 허용한 뒤 여기로 돌아오세요. 나머지는 자동으로 완료됩니다.</string>
+    <string name="lastfm_waiting_for_approval">Last.fm 페이지에서 ReChord를 허용한 뒤 여기로 돌아오세요. 나머지는 자동으로 완료됩니다.</string>
     <string name="lastfm_continue_in_browser">Last.fm에서 계속</string>
     <string name="lastfm_open_again">Last.fm 다시 열기</string>
     <string name="lastfm_sign_in_expired">로그인이 만료되었습니다. Last.fm에서 계속을 눌러 다시 시도하세요.</string>
@@ -656,7 +656,7 @@
     <string name="max_delay_subtitle">초 단위로 최대 스크로블 지연을 설정합니다</string>
     <string name="min_song_duration">최소 곡 길이</string>
     <string name="min_song_duration_subtitle">이보다 짧은 곡은 스크로블하지 않습니다</string>
-    <string name="addon_url_description">애드온의 루트 URL 또는 manifest.json URL을 붙여넣으세요. BitChord는 애드온에서 검색하고 스트리밍할 수 있는 항목을 확인한 뒤, 암호화되지 않은 HTTP로 곡을 요청합니다.</string>
+    <string name="addon_url_description">애드온의 루트 URL 또는 manifest.json URL을 붙여넣으세요. ReChord는 애드온에서 검색하고 스트리밍할 수 있는 항목을 확인한 뒤, 암호화되지 않은 HTTP로 곡을 요청합니다.</string>
     <string name="monthly_listeners">월간 청취자 %1$s</string>
     <string name="name">이름</string>
     <string name="no_playlists_yet">아직 재생목록이 없습니다. 위의 항목을 눌러 새 재생목록을 만드세요.</string>
@@ -719,7 +719,7 @@
     <string name="signing_in">로그인하는 중…</string>
     <string name="sleep_timer">수면 타이머</string>
     <string name="sources_no_lossless">켜진 소스 중 무손실 오디오를 지원하는 소스가 없습니다. 트랜스코딩 없이 무손실 파일을 재생하려면 애드온을 추가하세요.</string>
-    <string name="sources_order_footer">해당 소스에 음악이 없거나 연결할 수 없으면, BitChord에서 다음 소스 연결을 시도합니다. YouTube보다 상위에 있는 소스에서 더 나은 버전을 제공하는 경우 기존 음원을 교체할 수 있습니다.</string>
+    <string name="sources_order_footer">해당 소스에 음악이 없거나 연결할 수 없으면, ReChord에서 다음 소스 연결을 시도합니다. YouTube보다 상위에 있는 소스에서 더 나은 버전을 제공하는 경우 기존 음원을 교체할 수 있습니다.</string>
     <string name="sources_order_header">소스 연결 우선순위</string>
     <string name="sources_quality_capped">이 연결의 음질 설정이 고음질보다 낮아, 설정된 음질에 맞춰 스트림을 트랜스코딩합니다. 다운로드에는 영향을 주지 않습니다.</string>
     <string name="jiosaavn_mismatch_warning">틀린 버전의 음악을 찾을 수도 있습니다. 위험을 감수할 수 있는 경우에만 켜세요.</string>
@@ -803,7 +803,7 @@
     <string name="replay_artist_focus">아티스트 1명</string>
     <string name="replay_artist_start">한 달 동안, </string>
     <string name="replay_artist_start_week">이번 주에, </string>
-    <string name="replay_empty_description">조금 더 감상하시면 BitChord에서 기록을 Replay로 만들어 드립니다.</string>
+    <string name="replay_empty_description">조금 더 감상하시면 ReChord에서 기록을 Replay로 만들어 드립니다.</string>
     <string name="replay_genre_end">가 한데 모여, 취향을 다듬었어요.</string>
     <string name="replay_genre_focus">장르</string>
     <string name="replay_genre_start">내 </string>
@@ -876,7 +876,7 @@
     <string name="webdav_subtitle">내 서버의 음악</string>
     <string name="webdav_not_configured">소스에서 서버에 연결하세요</string>
     <string name="webdav_empty">WebDAV 서버에서 오디오 파일을 찾을 수 없습니다. 설정에서 URL을 확인하세요.</string>
-    <string name="webdav_description">BitChord에 WebDAV 음악 폴더를 연결하세요. Nextcloud 음악 폴더 또는 WebDAV를 지원하는 서버를 사용할 수 있습니다.</string>
+    <string name="webdav_description">ReChord에 WebDAV 음악 폴더를 연결하세요. Nextcloud 음악 폴더 또는 WebDAV를 지원하는 서버를 사용할 수 있습니다.</string>
     <string name="webdav_server_url">서버 URL</string>
     <string name="webdav_server_url_hint">https://cloud.example.com/remote.php/dav/files/user/Music</string>
     <string name="webdav_disconnect">연결 해제</string>
@@ -893,7 +893,7 @@
     <string name="smb_subtitle">파일 공유로 음악 듣기</string>
     <string name="smb_not_configured">소스에서 공유 서버를 연결하세요</string>
     <string name="smb_empty">SMB 공유 서버에서 오디오 파일을 찾을 수 없습니다. 소스에서 서버를 확인하세요.</string>
-    <string name="smb_description">BitChord에 공유 음악 폴더를 연결하세요. NAS 또는 SMB를 지원하는 Windows 공유 폴더를 사용할 수 있습니다.</string>
+    <string name="smb_description">ReChord에 공유 음악 폴더를 연결하세요. NAS 또는 SMB를 지원하는 Windows 공유 폴더를 사용할 수 있습니다.</string>
     <string name="smb_server_hint">nas.local 또는 192.168.1.10:4445</string>
     <string name="smb_share_hint">공유 서버 이름, 예: Music</string>
     <string name="smb_folder_hint">공유 서버 내 폴더, 예: media/music (선택)</string>
@@ -964,7 +964,7 @@
     </plurals>
     <string name="no_local_albums">여기에 앨범이나 재생목록으로 표시할 항목이 없습니다. 앨범이나 재생목록 전체를 다운로드하면 여기에 나타납니다.</string>
     <string name="play_your_replay">내 Replay 재생</string>
-    <string name="counted_on_device_with_bitchord">BitChord가 이 기기에서 집계</string>
+    <string name="counted_on_device_with_rechord">ReChord가 이 기기에서 집계</string>
     <string name="this_month">이번 달</string>
     <string name="replay_this_week">이번 주</string>
     <string name="this_year">올해</string>
@@ -1064,7 +1064,7 @@
     <string name="listen_together_leave">파티 나가기</string>
     <string name="auto_party_leave_confirm">나가려면 다시 탭하세요</string>
     <string name="auto_local_permission_title">휴대전화의 음악에 대한 액세스를 허용하세요</string>
-    <string name="auto_local_permission_subtitle">휴대전화에서 BitChord를 열어 허용하세요</string>
+    <string name="auto_local_permission_subtitle">휴대전화에서 ReChord를 열어 허용하세요</string>
     <string name="auto_party_ended">파티가 끝났습니다</string>
     <string name="listen_together_leave_subtitle">다른 이들은 계속해서 듣습니다</string>
     <string name="listen_together_reconnecting">다시 연결 중…</string>
@@ -1270,7 +1270,7 @@
     <string name="local_playlist_subtitle">%1$d곡 · 이 기기</string>
     <string name="spotify_import_empty_playlist">이 재생목록에는 곡이 없습니다</string>
     <string name="spotify_library_subtitle">내 Spotify 재생목록</string>
-    <string name="onboarding_title">BitChord에서 수많은 곡을 스트리밍하세요</string>
+    <string name="onboarding_title">ReChord에서 수많은 곡을 스트리밍하세요</string>
     <string name="onboarding_name_prompt">어떻게 불러드릴까요?</string>
     <string name="onboarding_name_hint">내 이름</string>
     <string name="onboarding_name_footer">함께 듣기 시 친구들이 보게 될 이름입니다. 나중에 설정에서 바꿀 수 있습니다.</string>
@@ -1542,7 +1542,7 @@
     <string name="proxy_auth_failed">프록시가 사용자 이름 또는 비밀번호를 거부했습니다.</string>
     <string name="proxy_credentials_hint">프록시가 요청하는 경우에만 입력하세요. 비밀번호는 이 기기에 암호화되어 저장됩니다.</string>
     <string name="proxy_enable">프록시 사용</string>
-    <string name="proxy_enable_subtitle">BitChord의 네트워크 요청을 아래 프록시를 통해 전송합니다.</string>
+    <string name="proxy_enable_subtitle">ReChord의 네트워크 요청을 아래 프록시를 통해 전송합니다.</string>
     <string name="proxy_host">호스트</string>
     <string name="proxy_host_hint">proxy.example.com 또는 192.0.2.10</string>
     <string name="proxy_host_required">프록시 호스트를 입력하세요.</string>
@@ -1563,7 +1563,7 @@
     <string name="proxy_protocol_socks5">SOCKS5</string>
     <string name="proxy_reset">재설정</string>
     <string name="proxy_save">저장</string>
-    <string name="proxy_subtitle">BitChord를 HTTP, HTTPS 또는 SOCKS5 프록시를 통해 라우팅합니다.</string>
+    <string name="proxy_subtitle">ReChord를 HTTP, HTTPS 또는 SOCKS5 프록시를 통해 라우팅합니다.</string>
     <string name="proxy_test">연결 테스트</string>
     <string name="proxy_test_failed">연결할 수 없습니다: %1$s</string>
     <string name="proxy_test_ok">연결되었습니다.</string>
@@ -1596,12 +1596,12 @@
     <string name="connect_pair_decline">나중에</string>
     <string name="connect_playing_on">%1$s에서 재생 중</string>
     <string name="connect_to_pc">PC에 연결</string>
-    <string name="connect_subtitle">Wi-Fi, 핫스팟 또는 USB로 데스크톱용 BitChord에서 재생</string>
+    <string name="connect_subtitle">Wi-Fi, 핫스팟 또는 USB로 데스크톱용 ReChord에서 재생</string>
     <string name="connect_off">꺼짐</string>
     <string name="connect_connected_to">%1$s에 연결됨</string>
     <string name="connect_paired_count">%1$d대 페어링됨</string>
     <string name="connect_visible">PC에 표시</string>
-    <string name="connect_visible_subtitle">이 네트워크의 PC에 있는 BitChord가 이 휴대전화를 찾을 수 있습니다. 페어링한 PC만 제어할 수 있습니다.</string>
+    <string name="connect_visible_subtitle">이 네트워크의 PC에 있는 ReChord가 이 휴대전화를 찾을 수 있습니다. 페어링한 PC만 제어할 수 있습니다.</string>
     <string name="connect_this_phone">이름</string>
     <string name="connect_your_pcs">내 PC</string>
     <string name="connect_no_pcs">아직 페어링된 PC가 없습니다</string>

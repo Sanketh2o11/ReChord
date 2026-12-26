@@ -23,7 +23,7 @@ import java.util.Locale
  * The presence Discord renders from one [updateSong] call:
  *
  * ```
- *   Listening to BitChord          <- activityName, or the app's own name
+ *   Listening to ReChord          <- activityName, or the app's own name
  *   ┌────┐  Song title             <- details
  *   │art │  Artist                 <- state
  *   └────┘  Hi-Res Lossless · FLAC · 4608 kbps · 24-bit · 96 kHz
@@ -114,7 +114,7 @@ class DiscordRPC(
             //
             // A track with no artwork — or with artwork Discord can't reach,
             // which is anything that isn't an http URL — sends none, and Discord
-            // draws the BitChord application's own icon in its place.
+            // draws the ReChord application's own icon in its place.
             // Discord fetches it with no fallback, so a YouTube cover goes at
             // the size every video has rather than one an old upload 404s on.
             largeImage = song.artworkAt(ART_PX)

@@ -11,7 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.ReChordTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,7 +50,7 @@ class LibraryListViewTest {
         }
         ui.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                BitChordTheme {
+                ReChordTheme {
                     LibraryGridPage(
                         shelf = HomeShelf("Playlists", items),
                         gridState = rememberLazyGridState(),

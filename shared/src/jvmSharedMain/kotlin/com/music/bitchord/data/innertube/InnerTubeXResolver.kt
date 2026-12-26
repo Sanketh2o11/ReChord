@@ -45,7 +45,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** YouTube stream extraction through InnerTubeX's live-benchmarked client catalog and cipher tiers. */
 object InnerTubeXResolver {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "ReChord"
 
     /** A stream InnerTubeX found, and the identity its media fetch has to wear. */
     class Extracted(
@@ -534,7 +534,7 @@ object InnerTubeXResolver {
      * signed-in clients for Premium, explicit and age-restricted asks, and
      * only for the tracks its rules allow; named, it is asked early and for
      * any track. For pictures: InnerTubeX 0.7.0
-     * took music videos from it, and BitChord 1.9 to 1.10.1 played them that way;
+     * took music videos from it, and ReChord 1.9 to 1.10.1 played them that way;
      * from 0.7.3 InnerTubeX keeps it to audio ("legacy direct playback verified
      * for normal and explicit audio only"), unverified for video rather than
      * found broken. Named outright, InnerTubeX lets it serve video again. That

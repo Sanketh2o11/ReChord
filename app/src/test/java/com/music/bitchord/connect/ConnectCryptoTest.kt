@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * The phone's half of BitChord Connect's crypto against the vector the
+ * The phone's half of ReChord Connect's crypto against the vector the
  * desktop's crypto.ts produces (desktop/src/connect/crypto.test.ts in TeamBitChord/BitChord-PC holds
  * the same numbers). A difference here is a phone and a PC that can never
  * pair, so both tests change together or not at all.

@@ -6,7 +6,7 @@
  *
  * Orchard's original source is licensed under the GNU Affero General Public
  * License, version 3 or later. Per AGPLv3 section 13, this file is combined
- * here into BitChord -- a work licensed under the GNU General Public
+ * here into ReChord -- a work licensed under the GNU General Public
  * License, version 3 or later -- and remains itself governed by the AGPLv3
  * as part of that combination.
  *
@@ -54,8 +54,8 @@ Java_com_music_bitchord_playback_smart_VocalSpectrogram_nativeCompute(
   if (left_count > 0) env->GetFloatArrayRegion(left, 0, left_count, channels[0].data());
   if (right_count > 0) env->GetFloatArrayRegion(right, 0, right_count, channels[1].data());
 
-  const bitchord::smart::VocalSpectrogram spectrogram =
-      bitchord::smart::ComputeVocalSpectrogram(channels, sample_rate);
+  const rechord::smart::VocalSpectrogram spectrogram =
+      rechord::smart::ComputeVocalSpectrogram(channels, sample_rate);
 
   const jsize produced = static_cast<jsize>(spectrogram.values.size());
   jfloatArray result = env->NewFloatArray(produced);
@@ -69,25 +69,25 @@ Java_com_music_bitchord_playback_smart_VocalSpectrogram_nativeCompute(
 JNIEXPORT jint JNICALL
 Java_com_music_bitchord_playback_smart_VocalSpectrogram_nativeBins(
     JNIEnv* /* env */, jclass /* clazz */) {
-  return static_cast<jint>(bitchord::smart::kVocalSpectrogramBins);
+  return static_cast<jint>(rechord::smart::kVocalSpectrogramBins);
 }
 
 JNIEXPORT jdouble JNICALL
 Java_com_music_bitchord_playback_smart_VocalSpectrogram_nativeSampleRate(
     JNIEnv* /* env */, jclass /* clazz */) {
-  return bitchord::smart::kVocalSpectrogramSampleRate;
+  return rechord::smart::kVocalSpectrogramSampleRate;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_music_bitchord_playback_smart_VocalSpectrogram_nativeHop(
     JNIEnv* /* env */, jclass /* clazz */) {
-  return static_cast<jint>(bitchord::smart::kVocalSpectrogramHop);
+  return static_cast<jint>(rechord::smart::kVocalSpectrogramHop);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_music_bitchord_playback_smart_VocalSpectrogram_nativeFftSize(
     JNIEnv* /* env */, jclass /* clazz */) {
-  return static_cast<jint>(bitchord::smart::kVocalSpectrogramFft);
+  return static_cast<jint>(rechord::smart::kVocalSpectrogramFft);
 }
 
 }  // extern "C"

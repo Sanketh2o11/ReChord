@@ -34,7 +34,7 @@ class CarArtworkTest {
 
     @Test
     fun `the party invite QR is served like a cover`() {
-        val qr = CarArtwork.QR_PREFIX + "https://bitchord.kushagrasingh.in/invite/ABC123"
+        val qr = CarArtwork.QR_PREFIX + "https://party.sankethsh.dev/invite/ABC123"
         assertEquals(qr, CarArtwork.lookup(CarArtwork.register(qr)!!))
     }
 
@@ -124,7 +124,7 @@ class CarArtworkTest {
 
     @Test
     fun `a key from an earlier run still finds its cover`() {
-        // The Google app's "For you" card keeps rows, covers included, across BitChord restarts.
+        // The Google app's "For you" card keeps rows, covers included, across ReChord restarts.
         val saved = ByteArray(32) { it.toByte() }
         CarArtwork.useSigningKey(saved)
         val key = CarArtwork.register("https://lh3.googleusercontent.com/earlier=w544-h544")!!

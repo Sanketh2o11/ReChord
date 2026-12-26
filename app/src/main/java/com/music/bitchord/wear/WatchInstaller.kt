@@ -61,9 +61,9 @@ import com.music.bitchord.wear.WearProtocol as P
  */
 object WatchInstaller {
 
-    private const val TAG = "BitChordWear"
-    private const val APK_ASSET = "wear/BitChordWear.apk"
-    private const val SHA_ASSET = "wear/BitChordWear.sha256"
+    private const val TAG = "ReChordWear"
+    private const val APK_ASSET = "wear/ReChordWear.apk"
+    private const val SHA_ASSET = "wear/ReChordWear.sha256"
     private const val PAIRING_SERVICE = "_adb-tls-pairing._tcp"
     private const val CONNECT_SERVICE = "_adb-tls-connect._tcp"
 
@@ -80,7 +80,7 @@ object WatchInstaller {
     private val _pairing = MutableStateFlow<WatchPairingState>(WatchPairingState.Idle)
     val pairing: StateFlow<WatchPairingState> = _pairing.asStateFlow()
 
-    /** Whether this build carries a watch APK at all (a `-Pbitchord.bundleWear=false` build doesn't). */
+    /** Whether this build carries a watch APK at all (a `-Prechord.bundleWear=false` build doesn't). */
     fun available(context: Context): Boolean = bundledHash(context) != null
 
     private var cachedHash: String? = null
@@ -225,9 +225,9 @@ object WatchInstaller {
 
     /** The bundled APK, as a file — sendFile and the ADB stream both want one. */
     private fun bundledApk(app: Context): File {
-        val target = File(app.cacheDir, "wear/BitChordWear.apk")
+        val target = File(app.cacheDir, "wear/ReChordWear.apk")
         val hash = bundledHash(app)
-        val stamp = File(target.parentFile, "BitChordWear.sha256")
+        val stamp = File(target.parentFile, "ReChordWear.sha256")
         if (target.exists() && stamp.exists() && stamp.readText() == hash) return target
         target.parentFile?.mkdirs()
         app.assets.open(APK_ASSET).use { input -> target.outputStream().use { input.copyTo(it) } }

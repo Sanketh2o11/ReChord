@@ -1,5 +1,5 @@
 /*
- * BitChord: one planned Automix transition, as the crossfade controller reads
+ * ReChord: one planned Automix transition, as the crossfade controller reads
  * it. Produced by [MixPlanner.toTransitionPlan] from a [MixPlan].
  *
  * Copyright (C) 2026 Kushagra Singh

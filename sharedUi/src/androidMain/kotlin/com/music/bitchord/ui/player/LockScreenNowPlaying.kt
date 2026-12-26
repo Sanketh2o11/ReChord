@@ -58,7 +58,7 @@ import com.music.bitchord.sharedui.resources.remove_from_liked
 import com.music.bitchord.sharedui.resources.widget_next
 import com.music.bitchord.sharedui.resources.widget_previous
 import com.music.bitchord.ui.components.ExplicitBadge
-import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.icons.ReChordIcons
 import com.music.bitchord.ui.haptics.Haptic
 import java.util.Locale
 import org.jetbrains.compose.resources.stringResource
@@ -240,7 +240,7 @@ private fun LockTransport(
         if (canLike) {
             // Dodged into the cover as the lyrics glyph is, outlined or filled.
             BottomGlyph(
-                icon = if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
+                icon = if (liked) ReChordIcons.HeartFilled else ReChordIcons.Heart,
                 contentDescription = stringResource(if (liked) Res.string.remove_from_liked else Res.string.like),
                 onClick = onToggleLike,
                 haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
@@ -290,7 +290,7 @@ private fun LockTransport(
         // The main player's own lyrics button: dodged into the cover, and lit
         // while the lyrics are up.
         BottomGlyph(
-            icon = BitChordIcons.LyricsQuote,
+            icon = ReChordIcons.LyricsQuote,
             contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
             onClick = onToggleLyrics,
             highlighted = lyricsOpen,

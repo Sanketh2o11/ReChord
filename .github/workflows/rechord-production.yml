@@ -23,7 +23,7 @@ jobs:
           java-version: '17'
       - run: python3 tools/check_rechord.py
       - name: Test controller policy and assemble
-        run: bash gradlew :app:testProdReleaseUnitTest --tests '*MediaSessionAuthorizationTest' --tests '*UpdateAssetSelectionTest' :app:assemble${{ inputs.app == 'dev' && 'Dev' || 'Prod' }}Release -Pbitchord.bundleWear=false --max-workers=2
+        run: bash gradlew :app:testProdReleaseUnitTest --tests '*MediaSessionAuthorizationTest' --tests '*UpdateAssetSelectionTest' :app:assemble${{ inputs.app == 'dev' && 'Dev' || 'Prod' }}Release -Prechord.bundleWear=false --max-workers=2
       - name: Verify all unsigned phone APKs
         run: bash tools/verify_phone_apks.sh ${{ inputs.app == 'dev' && 'dev' || 'prod' }}
       - uses: actions/upload-artifact@v4

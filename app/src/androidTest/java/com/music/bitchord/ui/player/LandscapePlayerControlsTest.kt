@@ -12,7 +12,7 @@ import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.PlaybackPosition
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.ReChordTheme
 import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.Before
@@ -117,7 +117,7 @@ class LandscapePlayerControlsTest {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
-                BitChordTheme {
+                ReChordTheme {
                     NowPlayingScreen(
                         song = song,
                         isPlaying = true,

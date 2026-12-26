@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * BitChord Connect: the phone and the desktop app on the same network, one
+ * ReChord Connect: the phone and the desktop app on the same network, one
  * playing and the other its remote. The TypeScript half is
  * `shared/src/connect/protocol.ts` in TeamBitChord/BitChord-PC; the two are kept field for field.
  *

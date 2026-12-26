@@ -8,7 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.player.LockScreenNowPlaying
 import com.music.bitchord.ui.player.rememberLockScreenTrackSwipe
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.ReChordTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -22,7 +22,7 @@ class LockScreenControlsTest {
         val song = Song(videoId = "v", title = "First", artist = "Artist", thumbnailUrl = null)
         ui.mainClock.autoAdvance = false
         ui.setContent {
-            BitChordTheme(darkTheme = true) {
+            ReChordTheme(darkTheme = true) {
                 LockScreenNowPlaying(
                     song = song,
                     isPlaying = true,

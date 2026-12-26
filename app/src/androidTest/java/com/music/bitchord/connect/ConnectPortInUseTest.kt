@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Connect switched on while something else holds its usual port, such as a second
- * BitChord install. Uses only what already existed at cd842a13c, so this same file
+ * ReChord install. Uses only what already existed at cd842a13c, so this same file
  * runs against the old code and shows it crashing.
  */
 @RunWith(AndroidJUnit4::class)

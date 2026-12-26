@@ -8,7 +8,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.ReChordTheme
 import dev.chrisbanes.haze.HazeState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -21,7 +21,7 @@ class MiniHeartTest {
         var likes = 0
         var expands = 0
         ui.setContent {
-            BitChordTheme(darkTheme = true) {
+            ReChordTheme(darkTheme = true) {
                 MiniPlayer(
                     song = Song(videoId = "a", title = "Track", artist = "Artist", thumbnailUrl = null),
                     isPlaying = false, isLoading = false, hazeState = remember { HazeState() },

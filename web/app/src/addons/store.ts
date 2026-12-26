@@ -31,7 +31,7 @@ export type AddonHealth =
   /** Down for now; still used, and asked again next track. */
   | { kind: 'unreachable'; reason: string };
 
-const SETTINGS_KEY = 'bitchord:addons';
+const SETTINGS_KEY = 'rechord:addons';
 
 interface AddonsState {
   loaded: boolean;
@@ -217,7 +217,7 @@ export function recordPolicy(id: string, manifest: AddonManifest | null): void {
   const current = addonById(id);
   if (!current) return;
   const options = manifest ? qualityOptions(manifest) : current.qualityOptions;
-  const auth = manifest ? manifest.requiresBitChordAuth : false;
+  const auth = manifest ? manifest.requiresReChordAuth : false;
   if (current.bitchordAuth === auth && JSON.stringify(current.qualityOptions) === JSON.stringify(options)) return;
   addonsEditor.update({ ...current, qualityOptions: options, bitchordAuth: auth });
 }
@@ -235,7 +235,7 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
   try {
     parsed = new URL(raw.trim());
   } catch {
-    throw new AddonRejected('That is not a web address BitChord can open');
+    throw new AddonRejected('That is not a web address ReChord can open');
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new AddonRejected('Addons are reached over HTTP(S)');
   const base = normalizeBase(raw);
@@ -250,7 +250,7 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
       qualityOptions: options,
       // The address may now name a different addon, whose list this pick was never on.
       pickedQuality: options.some((o) => o.value === existing?.pickedQuality) ? existing!.pickedQuality : null,
-      bitchordAuth: manifest.requiresBitChordAuth,
+      bitchordAuth: manifest.requiresReChordAuth,
     };
   };
 
@@ -273,7 +273,7 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
   try {
     await probe.probeSearch();
     trackLog.d(`addons: ${redact(base)} has no manifest, but /search answered`);
-    return { ...fromManifest({ id: base, name: '', version: '', resources: ['search', 'stream'], settings: [], downloadsAllowed: true, requiresBitChordAuth: false }), bitchordAuth: false };
+    return { ...fromManifest({ id: base, name: '', version: '', resources: ['search', 'stream'], settings: [], downloadsAllowed: true, requiresReChordAuth: false }), bitchordAuth: false };
   } catch {
     // The manifest's failure says more than the probe's.
   }
@@ -310,7 +310,7 @@ export async function checkHealth(source: AddonConfig): Promise<AddonHealth> {
   try {
     const manifest = await client.manifest();
     recordPolicy(source.id, manifest);
-    if (manifest.requiresBitChordAuth) {
+    if (manifest.requiresReChordAuth) {
       try {
         await client.checkAuth();
       } catch (error) {

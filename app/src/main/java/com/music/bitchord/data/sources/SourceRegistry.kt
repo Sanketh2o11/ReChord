@@ -135,7 +135,7 @@ data class SourceConfig(
  */
 object SourceRegistry {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "ReChord"
 
     private lateinit var prefs: SharedPreferences
 
@@ -577,7 +577,7 @@ object SourceRegistry {
                     allowDownloads = detected.manifest.downloadsAllowed,
                     checkValidLossless = detected.manifest.requiresLosslessOutput,
                     qualityOptions = detected.manifest.qualityOptions,
-                    bitchordAuth = detected.manifest.requiresBitChordAuth,
+                    bitchordAuth = detected.manifest.requiresReChordAuth,
                     // The address may now name a different addon, whose list
                     // this pick was never on.
                     pickedQuality = existing?.pickedQuality?.takeIf { picked ->

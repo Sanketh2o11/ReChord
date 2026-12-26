@@ -34,7 +34,7 @@ import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.components.backdrop.Backdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.ReChordTheme
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -150,7 +150,7 @@ class LikePlaylistPickerContrastTest {
             val backdrop = rememberSnapshotBackdrop()
             captureTrigger = backdrop::capture
             backdropReady = backdrop::hasStill
-            BitChordTheme(darkTheme = true) {
+            ReChordTheme(darkTheme = true) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -178,7 +178,7 @@ class LikePlaylistPickerContrastTest {
         lateinit var density: Density
         ui.setContent {
             density = LocalDensity.current
-            BitChordTheme(darkTheme = true) {
+            ReChordTheme(darkTheme = true) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -197,7 +197,7 @@ class LikePlaylistPickerContrastTest {
         lateinit var density: Density
         ui.setContent {
             density = LocalDensity.current
-            BitChordTheme(darkTheme = false) {
+            ReChordTheme(darkTheme = false) {
                 Box(
                     Modifier
                         .fillMaxSize()

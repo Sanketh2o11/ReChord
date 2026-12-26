@@ -1,4 +1,4 @@
-# BitChord — Listen Together
+# ReChord — Listen Together
 
 The party server behind **Listen together**: create a six-character code, share
 it, and up to five signed-in devices listen to the same thing at the same time.
@@ -127,8 +127,8 @@ handshake. Tokens are intentionally not accepted in the URL, which prevents
 them from being recorded in common HTTP access logs.
 
 A browser cannot set that header on a WebSocket, so the web player offers the
-token as a subprotocol instead: `Sec-WebSocket-Protocol: bitchord.v1,
-bitchord.token.<token>`. The server answers `bitchord.v1` and never echoes the
+token as a subprotocol instead: `Sec-WebSocket-Protocol: rechord.v1,
+rechord.token.<token>`. The server answers `rechord.v1` and never echoes the
 token. The browser's `Origin` must be in `JAM_ALLOWED_ORIGINS`.
 
 Client → server:
@@ -244,34 +244,10 @@ To keep memory, bandwidth, and latency strictly bounded:
   entirely such tracks succeeds without changing the queue. Hand-queued tracks
   are never filtered.
 
-## Deploying to Oracle Cloud (Always Free)
+## Deploying
 
-This is what runs `https://api.bitchord.kushagrasingh.in`: one Always Free
-`VM.Standard.E2.1.Micro` (1 OCPU, 1 GB) on Ubuntu 24.04 in ap-mumbai-1, with
-Caddy in front for HTTPS and WebSockets. Files are in `deploy/`.
-
-1. **Create the VM**: Compute -> Instances -> Create. Image *Canonical Ubuntu
-   24.04*, shape *VM.Standard.E2.1.Micro* (tagged Always Free), public subnet,
-   public IPv4 on, paste your SSH public key.
-2. **Open 80/443 in the VCN**: Networking -> VCN -> Security -> *Default
-   Security List* -> Add Ingress Rule: source `0.0.0.0/0`, TCP, destination
-   ports `80,443`.
-3. **DNS**: an `A` record for the host name pointing at the VM's public IP.
-   It has to resolve before step 4 can get a certificate.
-4. **Install** (from a copy of `backend/` on the VM):
-
-   ```sh
-   sudo DOMAIN=api.bitchord.kushagrasingh.in bash deploy/setup.sh
-   ```
-
-   It installs Go, builds the server into `/opt/bitchord-jam`, runs it as the
-   `bitchord-jam` systemd service on `:8000`, installs Caddy for the domain, and
-   opens 80/443 in the VM's own iptables. Oracle's Ubuntu images carry a REJECT
-   rule besides the security list, so both have to be opened. Re-run the same
-   command to deploy a new build.
-
-Check it with `curl https://<domain>/healthz`. Logs are in
-`journalctl -u bitchord-jam` and `journalctl -u caddy`.
+`https://party.sankethsh.dev` runs as two small containers behind a Cloudflare
+tunnel: see [deploy/rechord](deploy/rechord/README.md).
 
 ## Deploying to Render
 

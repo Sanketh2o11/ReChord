@@ -28,7 +28,7 @@ data class NowPlaying(
     val repeatMode: Int,
     val colors: List<Color>,
     val artId: String?,
-    /** The phone's BitChord haptic switch. The watch still checks its own system switch too. */
+    /** The phone's ReChord haptic switch. The watch still checks its own system switch too. */
     val hapticFeedback: Boolean = true,
 ) {
     /** Where the playhead is now, run on from the phone's last reading while it is moving. */
@@ -91,7 +91,7 @@ enum class Link {
     /** Looking for the phone, or waiting on its first answer. */
     Connecting,
 
-    /** No reachable phone with this build of BitChord on it. */
+    /** No reachable phone with this build of ReChord on it. */
     NoPhone,
 
     Connected,

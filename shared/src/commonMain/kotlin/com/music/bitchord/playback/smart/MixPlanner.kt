@@ -1,5 +1,5 @@
 /*
- * BitChord: plans the mix between two songs from their analysis (Beat This!'s
+ * ReChord: plans the mix between two songs from their analysis (Beat This!'s
  * head and tail grids, the open-unmix vocal mask, energy, key, audible
  * bounds). It reads the pair ([PairFacts]), lets [MixStrategy] pick a style,
  * and times it: where the outgoing song leaves, where the incoming one comes

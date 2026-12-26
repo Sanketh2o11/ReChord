@@ -14,8 +14,8 @@ ReChord is an independent Android music player. Contributions are welcome.
 Use JDK 17, Android SDK platforms 36 and 37, the NDK and CMake 3.22.1. Run Gradle from the repository root:
 
 ```bash
-bash gradlew :app:assembleDevDebug -Pbitchord.bundleWear=false
-bash gradlew :app:testDevDebugUnitTest -Pbitchord.bundleWear=false
+bash gradlew :app:assembleDevDebug -Prechord.bundleWear=false
+bash gradlew :app:testDevDebugUnitTest -Prechord.bundleWear=false
 ```
 
 Include relevant test results in your pull request. If you could not run a check, say so; do not imply it passed.

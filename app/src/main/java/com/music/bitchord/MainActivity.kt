@@ -335,7 +335,7 @@ import com.music.bitchord.ui.components.ServerEditorHost
 import com.music.bitchord.ui.components.UpdateAvailableDialog
 import com.music.bitchord.ui.components.WebDavConflictAlert
 import com.music.bitchord.ui.components.FieldConfig
-import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.icons.ReChordIcons
 import androidx.media3.common.Player
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
@@ -410,7 +410,7 @@ import com.music.bitchord.ui.replay.ReplayShareSheet
 import com.music.bitchord.ui.replay.ReplayStories
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.replay.rememberReplayState
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.ReChordTheme
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.keyColors
@@ -473,7 +473,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
-        // the request already standing by the time BitChordApp first reads it.
+        // the request already standing by the time ReChordApp first reads it.
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
@@ -494,9 +494,9 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            BitChordTheme(darkTheme = darkTheme, font = appFont) {
+            ReChordTheme(darkTheme = darkTheme, font = appFont) {
                 // The glass surfaces sample this layer, and a layer records only
-                // what is drawn into it — which, for BitChord, is a page that
+                // what is drawn into it — which, for ReChord, is a page that
                 // paints no background of its own. Everywhere a page is not
                 // showing artwork the recording is transparent, so the glass had
                 // nothing to blur there and you saw straight through it to the
@@ -529,7 +529,7 @@ class MainActivity : AppCompatActivity() {
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    BitChordApp(
+                    ReChordApp(
                         darkTheme = darkTheme,
                         windowWidth = maxWidth,
                         windowHeight = maxHeight,
@@ -774,7 +774,7 @@ private fun SmbSettingsDialog(hazeState: HazeState, onClose: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BitChordApp(
+private fun ReChordApp(
     darkTheme: Boolean,
     /** The width of the window this is laid out in — see the call site. */
     windowWidth: Dp,
@@ -1683,11 +1683,11 @@ private fun BitChordApp(
     val openedFileLabel = stringResource(R.string.opened_file)
     val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
         listOf(
-            BottomTab(homeLabel, BitChordIcons.Home),
-            BottomTab(exploreLabel, BitChordIcons.TabExplore),
-            BottomTab(radioLabel, BitChordIcons.TabRadio),
-            BottomTab(libraryLabel, BitChordIcons.TabLibrary),
-            BottomTab(searchLabel, BitChordIcons.TabSearch),
+            BottomTab(homeLabel, ReChordIcons.Home),
+            BottomTab(exploreLabel, ReChordIcons.TabExplore),
+            BottomTab(radioLabel, ReChordIcons.TabRadio),
+            BottomTab(libraryLabel, ReChordIcons.TabLibrary),
+            BottomTab(searchLabel, ReChordIcons.TabSearch),
         )
     }
 
@@ -2323,7 +2323,7 @@ private fun BitChordApp(
 
     /**
      * A YouTube Music link tapped elsewhere on the device, a link shared into
-     * BitChord, or "play something" said to the assistant — see [MusicLink].
+     * ReChord, or "play something" said to the assistant — see [MusicLink].
      *
      * Keyed on the controller as well as the request, because a link is as
      * often as not what cold-starts the app: the session it has to play into is
@@ -3353,7 +3353,7 @@ private fun BitChordApp(
         // takes its still of; the menus themselves are drawn outside it. On the
         // window's background, which the pages don't paint: see `paintBackdrop`.
         // In a scope of its own, which is also a method of its own: inline as Row
-        // and Box are, this page area inlined into BitChordApp put its bytecode
+        // and Box are, this page area inlined into ReChordApp put its bytecode
         // past the JVM's 64KB method limit ("Method too large") under Kotlin 2.4.
         Isolated {
             Row(
@@ -4688,7 +4688,7 @@ private fun BitChordApp(
                                     if (releaseSongs.isNotEmpty()) {
                                         IconButton(onClick = { detailSearching = !detailSearching }) {
                                             Icon(
-                                                if (detailSearching) Icons.Rounded.Close else BitChordIcons.Search,
+                                                if (detailSearching) Icons.Rounded.Close else ReChordIcons.Search,
                                                 contentDescription = stringResource(
                                                     if (detailSearching) R.string.close_search else R.string.search_this_list,
                                                 ),
@@ -6638,7 +6638,7 @@ private fun BitChordApp(
             )
         }
 
-        // A PC on this network asking to pair (BitChord Connect): both screens
+        // A PC on this network asking to pair (ReChord Connect): both screens
         // show the same six digits, and the listener says whether they match.
         val connectPairing by com.music.bitchord.connect.LanConnect.pairing.collectAsStateWithLifecycle()
         connectPairing?.let { request ->
@@ -6840,7 +6840,7 @@ private fun FrostedFolderMenu(
             label = stringResource(if (grid) R.string.switch_to_list_view else R.string.switch_to_grid_view),
             checked = false,
             onClick = onToggleViewType,
-            icon = if (grid) BitChordIcons.ListView else BitChordIcons.GridView,
+            icon = if (grid) ReChordIcons.ListView else ReChordIcons.GridView,
         )
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 4.dp),
@@ -7106,7 +7106,7 @@ private fun Float?.orZero(): Float = this ?: 0f
 /**
  * The update sheet and its download / install actions.
  *
- * Its own composable rather than inline in [BitChordApp], which sits at the
+ * Its own composable rather than inline in [ReChordApp], which sits at the
  * JVM's 64 KB method-size limit.
  */
 @Composable
@@ -7150,7 +7150,7 @@ private fun UpdateDialogHost(
 /**
  * The top bar's update button. It is its own composable so that the download's
  * progress ticks only recompose this icon and not the whole screen: the state
- * is read here rather than in [BitChordApp].
+ * is read here rather than in [ReChordApp].
  *
  * While the APK downloads, the arrow becomes a ring that fills with the percent
  * done.
@@ -7194,7 +7194,7 @@ private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
 /**
  * The Last.fm sign-in alert and the web-auth flow behind it.
  *
- * Its own composable rather than inline in [BitChordApp], which sits at the
+ * Its own composable rather than inline in [ReChordApp], which sits at the
  * JVM's 64 KB method-size limit.
  */
 @Composable
@@ -7265,14 +7265,14 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
 /**
  * [HomeLayoutDialog] with the rows it edits, worked out only while it is open.
  *
- * Its own composable rather than inline in [BitChordApp], which sits at the
+ * Its own composable rather than inline in [ReChordApp], which sits at the
  * JVM's 64 KB method-size limit: every remembered key and string resource read
  * there costs bytecode in that one method.
  */
 /**
  * The stream ceiling addon rows in search are dimmed against. Collected rather
  * than read once, so they re-dim the moment the quality setting, the connection
- * or the watch's cap moves. Its own composable to keep [BitChordApp] under the
+ * or the watch's cap moves. Its own composable to keep [ReChordApp] under the
  * JVM's limit on the size of one method.
  */
 @Composable
@@ -7297,7 +7297,7 @@ private fun HomeLayoutEditorHost(
     val moodsTitle = stringResource(R.string.find_your_mood)
     val recentsTitle = stringResource(R.string.shelf_recents)
     val speedDialTitle = stringResource(R.string.speed_dial)
-    // Read here rather than passed in, to keep [BitChordApp] under its size limit.
+    // Read here rather than passed in, to keep [ReChordApp] under its size limit.
     val speedDial by AppSettings.homeSpeedDial.collectAsStateWithLifecycle()
     val sections = remember(state, includeTopPicks, includeMoods, speedDial, topPicksTitle, moodsTitle, recentsTitle, speedDialTitle) {
         homeSectionsFor(
@@ -7317,7 +7317,7 @@ private fun HomeLayoutEditorHost(
 /**
  * The Home rows as the feed would draw them, for [HomeLayoutDialog].
  *
- * Held outside the composition because [BitChordApp] is already at the JVM's
+ * Held outside the composition because [ReChordApp] is already at the JVM's
  * method-size limit; the editor only ever needs the keys and readable titles,
  * not the row contents.
  */

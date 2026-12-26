@@ -125,7 +125,7 @@ object LyricsRepository {
 
     /**
      * This track's automatic lookup, finished or still running, if one was
-     * made recently: what BitChord Connect hands a paired computer, so the
+     * made recently: what ReChord Connect hands a paired computer, so the
      * same song is not looked up once per device. Null when nothing was
      * asked; the deferred is cancelled if the lookup it stands for was.
      */

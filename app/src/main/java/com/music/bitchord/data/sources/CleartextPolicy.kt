@@ -6,7 +6,7 @@ import com.music.bitchord.data.sources.module.ModuleSandboxPolicy
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * Whether BitChord will send plain HTTP to [url]'s host, for the addresses a
+ * Whether ReChord will send plain HTTP to [url]'s host, for the addresses a
  * person types in themselves: addons, WebDAV, a Resonance server.
  *
  * The manifest allows cleartext, because Android's network-security config
