@@ -59,7 +59,7 @@ import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.components.backdrop.Backdrop
-import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.icons.ReChordIcons
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -230,7 +230,7 @@ internal fun LikePlaylistPicker(
                                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(9.dp),
                                     ),
                                     contentAlignment = Alignment.Center,
-                                ) { Icon(BitChordIcons.Plus, null, Modifier.size(22.dp)) }
+                                ) { Icon(ReChordIcons.Plus, null, Modifier.size(22.dp)) }
                                 Text(stringResource(R.string.new_playlist), Modifier.padding(horizontal = 12.dp))
                             }
                             Spacer(Modifier.height(4.dp))
@@ -311,7 +311,7 @@ private fun LikeDestination(
             Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(if (isLikedMusic) BitChordIcons.HeartFilled else BitChordIcons.MusicNote, null, Modifier.size(22.dp))
+            Icon(if (isLikedMusic) ReChordIcons.HeartFilled else ReChordIcons.MusicNote, null, Modifier.size(22.dp))
             AsyncImage(
                 model = thumbnail.artworkAt(ROW_ART_PX),
                 contentDescription = null,
@@ -330,7 +330,7 @@ private fun LikeDestination(
             ),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Icon(BitChordIcons.Check, null, Modifier.size(16.dp), tint = Color.White)
+            if (selected) Icon(ReChordIcons.Check, null, Modifier.size(16.dp), tint = Color.White)
         }
     }
 }

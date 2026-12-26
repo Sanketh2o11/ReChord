@@ -1,13 +1,16 @@
 from pathlib import Path as P
 import xml.etree.ElementTree as ET
 import re
+import subprocess
+import sys
 for mod in ['app','wearos','tv']:
  g=P(mod+'/build.gradle.kts').read_text()
  assert 'namespace = "com.music.bitchord' in g
  assert 'applicationId = "io.github.sanketh2o11.rechord' in g,mod
  for p in P(mod+'/src/main/res').glob('values*/*.xml'):
   for e in ET.parse(p).getroot().findall('string'):
-   assert not re.search(r'\bBitChord\b',''.join(e.itertext())),(p,e.get('name'))
+   assert 'bitchord' not in ''.join(e.itertext()).lower(),(p,e.get('name'))
+subprocess.run([sys.executable, '-I', 'tools/rebrand.py', '--check'], check=True)
 assert 'Sanketh2o11/ReChord/releases/latest' in next(P('app/src').rglob('AppUpdateChecker.kt')).read_text()
 assert P('docs/rechord-banner.png').is_file()
 # Home uses Compose resources, not the similarly named Android drawable.

@@ -51,7 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
 
-class BitChordApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
+class ReChordApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
 
     init {
         // SLF4J (through Ktor) has no provider here and says so on System.err, which
@@ -74,7 +74,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         PlayerPlatform.install(AndroidPlayerHost(this))
         com.music.bitchord.ui.screens.SpeedDialSetting.enabled = AppSettings.homeSpeedDial
         com.music.bitchord.ui.AppUi.install(com.music.bitchord.ui.AndroidAppUiHost)
-        // BitChord Connect: the desktop app on the same network finds this
+        // ReChord Connect: the desktop app on the same network finds this
         // phone while the process is up. Keys are read lazily off disk here;
         // the server itself starts on IO.
         com.music.bitchord.connect.LanConnect.init(this)
@@ -251,8 +251,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // thread, because deleting files is not something the first frame should
         // wait for, and the age guard means nothing in flight can match.
         CoroutineScope(Dispatchers.IO).launch {
-            Downloads.reclaimOrphanedPackages(this@BitChordApplication)
-            Downloads.reclaimOrphanedArtwork(this@BitChordApplication)
+            Downloads.reclaimOrphanedPackages(this@ReChordApplication)
+            Downloads.reclaimOrphanedArtwork(this@ReChordApplication)
         }
         // Listens queued before the app was killed go out now rather than
         // waiting for the next play to trigger a flush. Off the joined thread:

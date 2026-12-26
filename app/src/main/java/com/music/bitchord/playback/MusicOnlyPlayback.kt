@@ -49,7 +49,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object MusicOnlyPlayback {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "ReChord"
 
     /** How long a row waits for its audio version before playing the original music video. */
     const val ANSWER_TIMEOUT_MS = 15_000L

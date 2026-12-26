@@ -61,7 +61,7 @@ enum class Haptic {
 }
 
 /**
- * The app-level haptic switch, kept in step with BitChord's own setting.
+ * The app-level haptic switch, kept in step with ReChord's own setting.
  *
  * The system touch-feedback switch is checked separately by the Android
  * implementation. Both have to be on for anything to buzz: the app switch is

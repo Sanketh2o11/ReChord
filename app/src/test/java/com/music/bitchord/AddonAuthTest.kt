@@ -84,7 +84,7 @@ class AddonAuthTest {
     }
 
     @Test
-    fun `a 401 BitChord challenge is answered with credentials, once`() = runBlocking {
+    fun `a 401 ReChord challenge is answered with credentials, once`() = runBlocking {
         search = { token -> if (token == null) challenge("missing") else ok() }
         val result = client().search("song", AddonClient.TIER_LOSSLESS)
         assertTrue(result.exceptionOrNull()?.message, result.isSuccess)
@@ -117,7 +117,7 @@ class AddonAuthTest {
     fun `a final refusal says why instead of looping`() = runBlocking {
         search = { challenge("invalid_proof") }
         val failure = client().search("song", AddonClient.TIER_LOSSLESS).exceptionOrNull()
-        assertEquals("This addon didn't accept BitChord's verification (invalid_proof)", failure?.message)
+        assertEquals("This addon didn't accept ReChord's verification (invalid_proof)", failure?.message)
         assertEquals(2, searches().size)
     }
 

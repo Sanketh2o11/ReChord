@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The cryptography of BitChord Connect, byte for byte what the desktop app's
+ * The cryptography of ReChord Connect, byte for byte what the desktop app's
  * `desktop/src/connect/crypto.ts` (TeamBitChord/BitChord-PC) does: change one and the other
  * together, and keep `ConnectCryptoTest`'s vector passing on both.
  *

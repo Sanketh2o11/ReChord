@@ -165,7 +165,7 @@ import com.music.bitchord.ui.theme.topBandScrimAlpha
 import com.music.bitchord.ui.LyricsProviderState
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
-import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.icons.ReChordIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasSource
@@ -4150,7 +4150,7 @@ fun NowPlayingScreen(
                             ) {
                                 if (!coverLoaded() && (!canvasRendered || gesturePair != null)) {
                                     Icon(
-                                        imageVector = BitChordIcons.MusicNote,
+                                        imageVector = ReChordIcons.MusicNote,
                                         contentDescription = null,
                                         tint = Color.White.copy(alpha = 0.35f),
                                         modifier = Modifier
@@ -4570,7 +4570,7 @@ fun NowPlayingScreen(
                                 if (signedIn || song.usesDeviceLikes(signedIn)) {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     CircleGlyph(
-                                        icon = if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
+                                        icon = if (liked) ReChordIcons.HeartFilled else ReChordIcons.Heart,
                                         contentDescription = stringResource(
                                             if (liked) Res.string.remove_from_liked else Res.string.like,
                                         ),
@@ -4599,7 +4599,7 @@ fun NowPlayingScreen(
                                     icon = when {
                                         showRevertCue -> Icons.AutoMirrored.Rounded.Undo
                                         lyricsShareGlyphVisible && lyricPicker.picking -> Icons.Rounded.Close
-                                        lyricsShareGlyphVisible -> BitChordIcons.Share
+                                        lyricsShareGlyphVisible -> ReChordIcons.Share
                                         else -> Icons.Rounded.MoreHoriz
                                     },
                                     contentDescription = stringResource(

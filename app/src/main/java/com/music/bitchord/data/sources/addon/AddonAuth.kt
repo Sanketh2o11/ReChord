@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Proof, for the addons that ask for it, that a request comes from the genuine
- * BitChord app and not a fork, another app or a script.
+ * ReChord app and not a fork, another app or a script.
  *
  * The client name and User-Agent cannot do this: this app is open source, so
  * anything it sends can be copied. The one thing a copy cannot have is the
@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit
  * in the device's secure hardware comes with a certificate chain, rooted at
  * Google, in which Android states the package name and signing certificate of
  * the app that asked for the key, and whether the OS was booted verified. The
- * BitChord auth service checks that chain once and returns a short-lived token
+ * ReChord auth service checks that chain once and returns a short-lived token
  * bound to the key. Each addon request then carries the token and a signature
  * made with the hardware key, which never leaves the device. A token copied off
  * a phone is therefore useless anywhere else.
@@ -57,7 +57,7 @@ object AddonAuth {
     const val PROOF_HEADER = "X-BitChord-Proof"
     private const val PROOF_CONTEXT = "bitchord-addon-proof/v1"
 
-    private const val TAG = "BitChord"
+    private const val TAG = "ReChord"
     private const val KEYSTORE = "AndroidKeyStore"
     private const val ALIAS_PREFIX = "bitchord_addon_auth_"
 
@@ -212,8 +212,8 @@ object AddonAuth {
     /** What to tell the listener when an addon refused credentials that were sent. */
     fun rejectionMessage(code: String?): String = when (code) {
         "stale_proof" -> "This addon rejected the request because this phone's clock is wrong"
-        "unavailable" -> "This addon couldn't check BitChord's verification right now"
-        else -> "This addon didn't accept BitChord's verification" + (code?.let { " ($it)" } ?: "")
+        "unavailable" -> "This addon couldn't check ReChord's verification right now"
+        else -> "This addon didn't accept ReChord's verification" + (code?.let { " ($it)" } ?: "")
     }
 
     // ── Session ───────────────────────────────────────────────────────────
@@ -235,7 +235,7 @@ object AddonAuth {
                 Refusal(e.message ?: "Verification refused", System.currentTimeMillis() + e.backoffMs, transient = false)
                     .also { refusal = it }.raise()
             } catch (e: Exception) {
-                val message = "Couldn't reach BitChord's addon verification service"
+                val message = "Couldn't reach ReChord's addon verification service"
                 TrackLog.w(TAG, "addon auth: $message", e)
                 Refusal(message, System.currentTimeMillis() + TRANSIENT_BACKOFF_MS, transient = true)
                     .also { refusal = it }.raise()
@@ -283,7 +283,7 @@ object AddonAuth {
 
     private suspend fun attest(): Session = withContext(Dispatchers.IO) {
         val base = BuildConfig.ADDON_AUTH_URL
-        if (base.isBlank()) throw AttestRefused("This build of BitChord has no addon verification service configured")
+        if (base.isBlank()) throw AttestRefused("This build of ReChord has no addon verification service configured")
         val started = System.currentTimeMillis()
         val challenge = json.decodeFromString<ChallengeResponse>(call(Request.Builder().url("$base/v1/challenge").build()))
         // NTP-style midpoint: the proof's timestamp is checked against the addon's
@@ -295,7 +295,7 @@ object AddonAuth {
             generateAttestedKey(alias, Base64.getUrlDecoder().decode(challenge.challenge))
         } catch (e: Exception) {
             deleteKey(alias)
-            throw AttestRefused("This device can't prove it is running the official BitChord app (no hardware key attestation)")
+            throw AttestRefused("This device can't prove it is running the official ReChord app (no hardware key attestation)")
         }
         try {
             val body = json.encodeToString(

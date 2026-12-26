@@ -1,6 +1,6 @@
 name: Desktop
 
-# BitChord for Windows, macOS and Linux (web/desktop): the web player in
+# ReChord for Windows, macOS and Linux (web/desktop): the web player in
 # Electron, with the extension's work built in. Each OS builds on its own
 # runner, since installers are best made on the system they're for.
 #
@@ -72,17 +72,17 @@ jobs:
 
       # A release ships Listen Together and addon auth, so it needs the real
       # addresses: the repository secrets VITE_PARTY_SERVER_URL and
-      # BITCHORD_ADDON_AUTH_URL, the values web/app/.env.local holds locally.
+      # RECHORD_ADDON_AUTH_URL, the values web/app/.env.local holds locally.
       # Other builds fall back to a placeholder, as the Web workflow does.
       - name: Check the release settings
         if: github.event_name == 'release'
         env:
           PARTY: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL }}
-          AUTH: ${{ secrets.BITCHORD_ADDON_AUTH_URL }}
+          AUTH: ${{ secrets.RECHORD_ADDON_AUTH_URL }}
         run: |
           missing=0
           if [ -z "$PARTY" ]; then echo "::error::Set the repository secret VITE_PARTY_SERVER_URL before releasing the desktop app."; missing=1; fi
-          if [ -z "$AUTH" ]; then echo "::error::Set the repository secret BITCHORD_ADDON_AUTH_URL before releasing the desktop app."; missing=1; fi
+          if [ -z "$AUTH" ]; then echo "::error::Set the repository secret RECHORD_ADDON_AUTH_URL before releasing the desktop app."; missing=1; fi
           exit $missing
 
       - name: Version from the release tag
@@ -101,13 +101,13 @@ jobs:
           echo "Desktop version $version"
 
       - name: Typecheck
-        run: pnpm --filter @bitchord/desktop typecheck
+        run: pnpm --filter @rechord/desktop typecheck
 
       - name: Build the site and the app
-        run: pnpm --filter @bitchord/desktop build:app
+        run: pnpm --filter @rechord/desktop build:app
         env:
           VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://party.example.com' }}
-          BITCHORD_ADDON_AUTH_URL: ${{ secrets.BITCHORD_ADDON_AUTH_URL }}
+          RECHORD_ADDON_AUTH_URL: ${{ secrets.RECHORD_ADDON_AUTH_URL }}
 
       # Unsigned for now: no code-signing certificates are configured.
       # electron-builder ad-hoc signs the macOS build (electron-builder.yml).
@@ -119,7 +119,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BitChord-${{ matrix.name }}
+          name: ReChord-${{ matrix.name }}
           path: |
             web/desktop/release/*.exe
             web/desktop/release/*.dmg

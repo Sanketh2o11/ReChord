@@ -132,7 +132,7 @@ class AddonSource(
         client.manifest().fold(
             onSuccess = { manifest ->
                 recordPolicy(manifest)
-                manifest.requiresBitChordAuth
+                manifest.requiresReChordAuth
             },
             onFailure = { failure ->
                 if (failure is AddonException) {
@@ -150,7 +150,7 @@ class AddonSource(
             manifest.downloadsAllowed,
             manifest.requiresLosslessOutput,
             manifest.qualityOptions,
-            manifest.requiresBitChordAuth,
+            manifest.requiresReChordAuth,
         )
 
     // ── Health ────────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ class AddonSource(
                 // because otherwise the row reads healthy while every search
                 // fails, and the reason is only in the log. One that doesn't ask
                 // is out of date, which the row flags on its own line, but works.
-                if (manifest.requiresBitChordAuth) client.checkAuth().exceptionOrNull()?.let { failure ->
+                if (manifest.requiresReChordAuth) client.checkAuth().exceptionOrNull()?.let { failure ->
                     val reason = failure.message ?: "ReChord couldn't verify this device"
                     return@fold if (failure is AddonUnavailable) {
                         SourceHealth.Unreachable(reason)
@@ -516,7 +516,7 @@ class AddonSource(
     }
 
     private companion object {
-        const val TAG = "BitChord"
+        const val TAG = "ReChord"
 
         /** What a gated addon's health says, for the editor's Test line. The sources list draws its own. */
         const val NEEDS_LOSSLESS_OUTPUT =

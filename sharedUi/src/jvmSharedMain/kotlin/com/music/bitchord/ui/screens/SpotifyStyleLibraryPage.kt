@@ -93,7 +93,7 @@ import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.thumbnailBorder
-import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.icons.ReChordIcons
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -174,7 +174,7 @@ internal fun SpotifyStyleLibraryPage(
                     if (gridView) {
                         Box(Modifier.padding(top = GRID_ROW_GAP)) {
                             NewShelfCard(
-                                icon = BitChordIcons.Plus,
+                                icon = ReChordIcons.Plus,
                                 label = stringResource(Res.string.new_playlist),
                                 subtitle = stringResource(Res.string.saved_to_youtube_music),
                                 onClick = onNewPlaylist,

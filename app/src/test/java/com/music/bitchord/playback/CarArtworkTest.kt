@@ -124,7 +124,7 @@ class CarArtworkTest {
 
     @Test
     fun `a key from an earlier run still finds its cover`() {
-        // The Google app's "For you" card keeps rows, covers included, across BitChord restarts.
+        // The Google app's "For you" card keeps rows, covers included, across ReChord restarts.
         val saved = ByteArray(32) { it.toByte() }
         CarArtwork.useSigningKey(saved)
         val key = CarArtwork.register("https://lh3.googleusercontent.com/earlier=w544-h544")!!

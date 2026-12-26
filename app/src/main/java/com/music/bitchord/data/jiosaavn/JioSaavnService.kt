@@ -117,7 +117,7 @@ internal fun prioritizeExplicit(songs: List<RawSongItem>): List<RawSongItem> =
     songs.sortedByDescending { it.isExplicit }
 
 object JioSaavnService {
-    private const val TAG = "BitChord"
+    private const val TAG = "ReChord"
     
     // https://www.jiosaavn.com/api.php
     private val BASE_URL = String(Base64.decode("aHR0cHM6Ly93d3cuamlvc2Fhdm4uY29tL2FwaS5waHA=", Base64.DEFAULT), Charsets.UTF_8)
@@ -128,7 +128,7 @@ object JioSaavnService {
         explicitNulls = false
     }
 
-    // Note: BitChord uses OkHttp engine for ktor
+    // Note: ReChord uses OkHttp engine for ktor
     private val client by lazy {
         HttpClient(OkHttp) {
             // Share the app's client (and therefore its proxy selector) rather

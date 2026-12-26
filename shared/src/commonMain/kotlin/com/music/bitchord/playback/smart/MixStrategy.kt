@@ -1,5 +1,5 @@
 /*
- * BitChord: which transition style a pair of songs gets. Strategies are tried
+ * ReChord: which transition style a pair of songs gets. Strategies are tried
  * in order and the first whose gates pass picks one of its candidate styles
  * (the heaviest; a tie is broken by a hash of the pair, so the same two songs
  * always mix the same way, and different pairs vary). A style that doesn't

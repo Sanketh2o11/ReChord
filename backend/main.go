@@ -18,13 +18,13 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/KabirSinghBhatia/BitChord/backend/clock"
-	"github.com/KabirSinghBhatia/BitChord/backend/codes"
-	"github.com/KabirSinghBhatia/BitChord/backend/config"
-	"github.com/KabirSinghBhatia/BitChord/backend/hub"
-	"github.com/KabirSinghBhatia/BitChord/backend/party"
-	"github.com/KabirSinghBhatia/BitChord/backend/presence"
-	"github.com/KabirSinghBhatia/BitChord/backend/protocol"
+	"github.com/Sanketh2o11/ReChord/backend/clock"
+	"github.com/Sanketh2o11/ReChord/backend/codes"
+	"github.com/Sanketh2o11/ReChord/backend/config"
+	"github.com/Sanketh2o11/ReChord/backend/hub"
+	"github.com/Sanketh2o11/ReChord/backend/party"
+	"github.com/Sanketh2o11/ReChord/backend/presence"
+	"github.com/Sanketh2o11/ReChord/backend/protocol"
 )
 
 var (
@@ -78,7 +78,7 @@ func main() {
 	handler := corsMiddleware(mux)
 
 	addr := fmt.Sprintf("0.0.0.0:%d", config.Port)
-	log.Printf("BitChord Listen Together (Go) starting on %s...", addr)
+	log.Printf("ReChord Listen Together (Go) starting on %s...", addr)
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -250,13 +250,13 @@ func parseBearerToken(r *http.Request) string {
 }
 
 // Browsers cannot set headers on a WebSocket handshake, so the web player
-// offers its token as a subprotocol instead: "bitchord.v1, bitchord.token.<hex>".
+// offers its token as a subprotocol instead: "rechord.v1, rechord.token.<hex>".
 // It still stays out of the URL, and so out of access logs, which is the reason
-// the header was chosen; the server answers with "bitchord.v1" alone and never
+// the header was chosen; the server answers with "rechord.v1" alone and never
 // echoes the token.
 const (
-	socketProtocol    = "bitchord.v1"
-	socketTokenPrefix = "bitchord.token."
+	socketProtocol    = "rechord.v1"
+	socketTokenPrefix = "rechord.token."
 )
 
 // parseSocketToken reads the party token from the Authorization header (the
@@ -281,7 +281,7 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
-		"service":    "bitchord-listen-together",
+		"service":    "rechord-listen-together",
 		"members":    store.MemberCount(),
 		"parties":    store.Len(),
 		"serverMs":   clock.NowMs(),
@@ -885,10 +885,10 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	deepLink := fmt.Sprintf("bitchord://party/%s?server=%s", url.PathEscape(code), url.QueryEscape(origin))
-	// Naming the package keeps an installed BitChord, which answers the same
-	// scheme, from taking the link; without ReChord the browser goes to the download.
-	intentURI := fmt.Sprintf("intent://party/%s?server=%s#Intent;scheme=bitchord;package=%s;S.browser_fallback_url=%s;end",
+	deepLink := fmt.Sprintf("rechord://party/%s?server=%s", url.PathEscape(code), url.QueryEscape(origin))
+	// Naming the package sends the link to ReChord only; without it the browser
+	// goes to the download.
+	intentURI := fmt.Sprintf("intent://party/%s?server=%s#Intent;scheme=rechord;package=%s;S.browser_fallback_url=%s;end",
 		url.PathEscape(code), url.QueryEscape(origin), appPackage, url.QueryEscape(downloadURL))
 
 	currentSongTitle := ""

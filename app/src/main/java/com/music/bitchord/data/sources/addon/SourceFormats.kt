@@ -65,7 +65,7 @@ private const val MAX_INDEX_BYTES = 4L * 1024 * 1024
 
 object SourceFormats {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "ReChord"
 
     private val json = Json {
         isLenient = true

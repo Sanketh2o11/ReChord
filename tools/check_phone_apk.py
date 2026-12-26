@@ -51,7 +51,7 @@ def check_archive(path, variant):
             libraries.setdefault(abi, set()).add(library)
         assert set(libraries) == expected, libraries.keys()
         for abi, names in libraries.items():
-            assert {"libbitchord_analysis.so", "libffmpegJNI.so", "libonnxruntime.so"} <= names, abi
+            assert {"librechord_analysis.so", "libffmpegJNI.so", "libonnxruntime.so"} <= names, abi
             if variant != "universal":
                 with ZipFile(path.parent / "ReChord-universal-unsigned.apk") as universal:
                     for name in names:

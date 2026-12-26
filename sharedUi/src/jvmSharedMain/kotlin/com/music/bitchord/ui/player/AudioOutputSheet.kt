@@ -122,12 +122,12 @@ internal fun AudioOutputSheet(
             // One more place to send the music, listed with the others. The
             // receivers behind it are chosen in a popup of their own — there
             // can be any number of them, and they come and go while it is open.
-            // The watch, when one with BitChord on it is in reach: picked
+            // The watch, when one with ReChord on it is in reach: picked
             // directly, since there is only ever the one.
             if (watch.available || watch.active) {
                 WatchRow(watch = watch, onClick = { PlayerPlatform.host.selectWatchOutput() })
             }
-            // BitChord on a PC on this network, by the PC's own name.
+            // ReChord on a PC on this network, by the PC's own name.
             pcs.forEach { pc ->
                 ConnectRow(pc = pc, onClick = { PlayerPlatform.host.selectConnectOutput(pc.id) })
             }
@@ -284,7 +284,7 @@ private fun CastRow(cast: CastUi, onClick: () -> Unit) {
 }
 
 /**
- * The BitChord watch app as the speaker. Drawn like an output of this phone —
+ * The ReChord watch app as the speaker. Drawn like an output of this phone —
  * lit, with a check, while it is the one playing — because to the listener that
  * is what it is.
  */
@@ -297,7 +297,7 @@ private fun WatchRow(watch: WatchOutputUi, onClick: () -> Unit) = RemoteRow(
     onClick = onClick,
 )
 
-/** A PC running BitChord, by its own name, with what it is playing by itself when it is. */
+/** A PC running ReChord, by its own name, with what it is playing by itself when it is. */
 @Composable
 private fun ConnectRow(pc: ConnectOutputUi, onClick: () -> Unit) = RemoteRow(
     icon = if (pc.form == "desktop") Icons.Rounded.Computer else Icons.Rounded.Laptop,

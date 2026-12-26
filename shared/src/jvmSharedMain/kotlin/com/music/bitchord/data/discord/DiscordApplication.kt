@@ -1,13 +1,14 @@
 package com.music.bitchord.data.discord
 
 /**
- * BitChord's own Discord application, shared by the phone and desktop presence.
+ * The upstream project's Discord application, shared by the phone and desktop presence.
  *
  * Discord reads more off this id than the code suggests. The local socket on
  * the desktop titles the activity with the application's registered name, some
  * Discord surfaces do the same for a gateway activity that carries it, and an
  * activity with no `large_image` shows the application's icon. Both come from
- * the developer portal entry, so the name there has to stay "BitChord".
+ * the developer portal entry, which upstream owns: showing ReChord's name and
+ * icon there takes an application of our own and its id here.
  *
  * It replaced Metrolist's id, inherited along with the Kizzy port, which made
  * presences read "Listening to Metrolist" wherever Discord preferred the

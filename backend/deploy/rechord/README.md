@@ -1,8 +1,5 @@
 # Running ReChord's party server
 
-Do not use `deploy/setup.sh` on a shared server. It is BitChord's own installer: it
-replaces the web server, firewall, swap and network settings of the whole machine.
-
 This folder runs the party server and a Cloudflare tunnel in two small containers.
 Nothing else on the machine changes and no port is opened.
 

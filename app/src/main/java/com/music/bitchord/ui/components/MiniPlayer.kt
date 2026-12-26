@@ -26,7 +26,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.icons.ReChordIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -577,7 +577,7 @@ internal fun MiniHeart(liked: Boolean, tint: Color, onToggleLike: () -> Unit) {
         modifier = Modifier.size(GLYPH_SLOT),
     ) {
         Icon(
-            if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
+            if (liked) ReChordIcons.HeartFilled else ReChordIcons.Heart,
             contentDescription = stringResource(if (liked) R.string.remove_from_liked else R.string.like),
             tint = tint,
             modifier = Modifier.size(25.dp),

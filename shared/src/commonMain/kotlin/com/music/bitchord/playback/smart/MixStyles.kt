@@ -1,5 +1,5 @@
 /*
- * BitChord: Automix's transition styles, as data. Each style is a set of lanes
+ * ReChord: Automix's transition styles, as data. Each style is a set of lanes
  * (gain, the three EQ bands, the filter cutoffs, the echo send) for the
  * outgoing and the incoming track, each lane a few keyframes over the blend's
  * 0..1 progress. One renderer plays any of them (CrossfadeController), so a new

@@ -62,7 +62,7 @@ class DiscordGatewayPresenceOnceTest {
             gatewayUrl = server.url("/?v=9&encoding=json").toString().replace("http", "ws"),
         )
         try {
-            val presence = Presence(activities = listOf(Activity(name = "BitChord", details = "Song")))
+            val presence = Presence(activities = listOf(Activity(name = "ReChord", details = "Song")))
             withTimeout(15_000) { socket.sendActivity(presence) }
             // Room for a second frame to arrive, if one was sent.
             Thread.sleep(1_500)

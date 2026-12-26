@@ -26,16 +26,16 @@ jobs:
       - if: matrix.suite == 'candidate'
         run: python3 tools/check_launcher_icons.py
       - if: matrix.suite == 'baseline' || matrix.suite == 'candidate'
-        run: bash gradlew --continue :app:testProdReleaseUnitTest :shared:jvmTest :sharedUi:jvmTest :tv:testProdReleaseUnitTest -Pbitchord.bundleWear=false --max-workers=2
+        run: bash gradlew --continue :app:testProdReleaseUnitTest :shared:jvmTest :sharedUi:jvmTest :tv:testProdReleaseUnitTest -Prechord.bundleWear=false --max-workers=2
       - if: matrix.suite == 'lint'
-        run: bash gradlew :app:lintProdRelease -Pbitchord.bundleWear=false --max-workers=2
+        run: bash gradlew :app:lintProdRelease -Prechord.bundleWear=false --max-workers=2
       - if: matrix.suite == 'package'
         run: |
-          bash gradlew :app:assembleProdRelease -Pbitchord.bundleWear=false --max-workers=2
+          bash gradlew :app:assembleProdRelease -Prechord.bundleWear=false --max-workers=2
           bash tools/verify_phone_apks.sh
       - if: matrix.suite == 'addons'
         run: |
-          bash gradlew :app:assembleDevDebug :app:assembleDevDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
+          bash gradlew :app:assembleDevDebug :app:assembleDevDebugAndroidTest -Prechord.bundleWear=false --max-workers=2
           sudo setfacl -m u:"$USER":rw /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           image='system-images;android-35;google_apis;x86_64'
@@ -49,10 +49,10 @@ jobs:
           emulator @qa -no-window -no-audio -no-snapshot -gpu swangle > emulator.log 2>&1 &
           timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
           adb shell input keyevent 82
-          timeout 900 bash gradlew :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.AddonTransitionsTest,com.music.bitchord.AddonUiAuditTest -Pbitchord.bundleWear=false --max-workers=2
+          timeout 900 bash gradlew :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.AddonTransitionsTest,com.music.bitchord.AddonUiAuditTest -Prechord.bundleWear=false --max-workers=2
       - if: matrix.suite == 'device'
         run: |
-          bash gradlew :app:assembleProdDebug :app:assembleProdDebugAndroidTest -Pbitchord.bundleWear=false --max-workers=2
+          bash gradlew :app:assembleProdDebug :app:assembleProdDebugAndroidTest -Prechord.bundleWear=false --max-workers=2
           sudo setfacl -m u:"$USER":rw /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           image='system-images;android-35;google_apis;x86_64'
@@ -99,7 +99,6 @@ jobs:
                   titles
                   and "rechord" not in android_text
                   and pkg.lower() not in android_text
-                  and "bitchord" not in android_text
               ):
                   for btn_id in ("android:id/aerr_close", "android:id/aerr_wait"):
                       for btn in err_nodes:
@@ -165,7 +164,7 @@ jobs:
           adb logcat -c
           # Written as it happens, so it survives the emulator going away.
           adb logcat -v time > logcat.txt 2>&1 &
-          if ! timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pandroid.enableAdditionalTestOutput=true -Pbitchord.bundleWear=false --max-workers=2; then
+          if ! timeout 900 bash gradlew :app:connectedProdDebugAndroidTest -Pandroid.enableAdditionalTestOutput=true -Prechord.bundleWear=false --max-workers=2; then
             grep -E 'AutoQueueChurn|ExoPlayerImplInternal|AudioManager|MediaSessionService|AndroidRuntime' logcat.txt | tail -250 || true
             tail -60 logcat.txt
             timeout 20 adb devices || true

@@ -13,10 +13,10 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/KabirSinghBhatia/BitChord/backend/clock"
-	"github.com/KabirSinghBhatia/BitChord/backend/config"
-	"github.com/KabirSinghBhatia/BitChord/backend/presence"
-	"github.com/KabirSinghBhatia/BitChord/backend/protocol"
+	"github.com/Sanketh2o11/ReChord/backend/clock"
+	"github.com/Sanketh2o11/ReChord/backend/config"
+	"github.com/Sanketh2o11/ReChord/backend/presence"
+	"github.com/Sanketh2o11/ReChord/backend/protocol"
 )
 
 func setupTestServer() *httptest.Server {
@@ -505,7 +505,7 @@ func TestInviteLanding(t *testing.T) {
 	_, _ = buf.ReadFrom(resActive.Body)
 	content := buf.String()
 
-	expectedDeepLinkPrefix := "bitchord://party/" + code
+	expectedDeepLinkPrefix := "rechord://party/" + code
 	if !strings.Contains(content, expectedDeepLinkPrefix) {
 		t.Errorf("Expected HTML content to contain deep link %s", expectedDeepLinkPrefix)
 	}
@@ -517,8 +517,26 @@ func TestInviteLanding(t *testing.T) {
 			t.Errorf("Expected the invite page to contain %s", want)
 		}
 	}
-	if strings.Contains(content, "kushagrasinghx") || strings.Contains(content, "BitChord") {
+	if strings.Contains(strings.ToLower(content), "bitchord") || strings.Contains(content, "kushagrasinghx") {
 		t.Errorf("Expected the invite page to name ReChord only, got: %s", content)
+	}
+}
+
+func TestFrontPageNamesReChord(t *testing.T) {
+	ts := setupTestServer()
+	defer ts.Close()
+
+	res, err := http.Get(ts.URL + "/")
+	if err != nil {
+		t.Fatalf("GET / failed: %v", err)
+	}
+	defer res.Body.Close()
+	var page map[string]interface{}
+	if err := json.NewDecoder(res.Body).Decode(&page); err != nil {
+		t.Fatalf("GET / is not JSON: %v", err)
+	}
+	if page["service"] != "rechord-listen-together" {
+		t.Errorf("Expected the front page to name ReChord, got %v", page["service"])
 	}
 }
 

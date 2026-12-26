@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The session swaps each remote cover for a key here, and [CarArtworkProvider]
  * serves only keys the session handed out, so the exported provider is never
- * a way for another app to make BitChord fetch a URL of its choosing.
+ * a way for another app to make ReChord fetch a URL of its choosing.
  */
 object CarArtwork {
     const val MAX_SIZE_PX = 1_024
@@ -46,8 +46,8 @@ object CarArtwork {
      * What keys are signed with. The provider loads this install's saved one at start (see
      * [CarArtworkProvider.onCreate]); random until then, as in unit tests. Signed rather than
      * looked up, a key handed out in an earlier run still works: the Google app's "For you"
-     * card keeps covers across BitChord restarts, and they drew blank once the process died.
-     * Another app still can't make one, so it can't have BitChord fetch a URL of its choosing,
+     * card keeps covers across ReChord restarts, and they drew blank once the process died.
+     * Another app still can't make one, so it can't have ReChord fetch a URL of its choosing,
      * or ask the exported provider whether the driver browsed a cover.
      */
     @Volatile private var signingKey: ByteArray = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }

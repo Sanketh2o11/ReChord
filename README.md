@@ -73,7 +73,7 @@ You need JDK 17 and an Android SDK with platforms 36 and 37, the NDK and CMake. 
 ```sh
 git clone --branch rechord https://github.com/Sanketh2o11/ReChord.git
 cd ReChord
-bash gradlew :app:assembleDevDebug -Pbitchord.bundleWear=false
+bash gradlew :app:assembleDevDebug -Prechord.bundleWear=false
 ```
 
 The APKs land in `app/build/outputs/apk/dev/debug/` and install next to the released app. More in the [developer notes](ADDITIONAL.md).

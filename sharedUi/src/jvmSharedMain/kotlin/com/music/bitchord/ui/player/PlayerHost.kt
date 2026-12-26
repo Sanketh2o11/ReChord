@@ -149,7 +149,7 @@ interface PlayerHost {
     val castState: StateFlow<CastUi> get() = NoCast
 
     /**
-     * The BitChord watch app as an output: the watch plays the queue the way a
+     * The ReChord watch app as an output: the watch plays the queue the way a
      * Cast receiver does. Absent, and so never drawn, where there is no watch.
      */
     val watchOutput: StateFlow<WatchOutputUi> get() = NoWatch
@@ -161,7 +161,7 @@ interface PlayerHost {
     fun selectWatchOutput() = Unit
 
     /**
-     * BitChord on a PC on the same network (BitChord Connect): each paired one
+     * ReChord on a PC on the same network (ReChord Connect): each paired one
      * that is connected right now, to send the music to. Empty where there is
      * no such thing.
      */
@@ -239,7 +239,7 @@ internal fun MusicVideoSurface(
 private val NoWatch = MutableStateFlow(WatchOutputUi())
 private val NoConnect = MutableStateFlow(emptyList<ConnectOutputUi>())
 
-/** A PC running BitChord, as the output drawer draws it. */
+/** A PC running ReChord, as the output drawer draws it. */
 data class ConnectOutputUi(
     val id: String,
     /** What the PC calls itself: "KUSHAGRA-LAPTOP". */
@@ -254,7 +254,7 @@ data class ConnectOutputUi(
 
 /** What the output drawer needs to draw the watch's row. */
 data class WatchOutputUi(
-    /** A watch with BitChord on it is in reach. False (and not [active]) hides the row. */
+    /** A watch with ReChord on it is in reach. False (and not [active]) hides the row. */
     val available: Boolean = false,
     /** What the watch calls itself; the drawer has a generic name for when it says nothing. */
     val name: String? = null,

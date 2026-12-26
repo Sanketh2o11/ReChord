@@ -225,7 +225,7 @@ object SmartTrackBuffer {
     private const val MIN_HEADROOM_BYTES = 32L * 1024 * 1024
     internal const val MAX_TRACK_BYTES = 512L * 1024 * 1024
     private const val HEAD_BYTES = 64
-    private const val TAG = "BitChord"
+    private const val TAG = "ReChord"
     private const val MAX_RESOLVED_STREAMS = 128
     private const val RESOLVED_POLL_MS = 100L
     private const val RESOLVED_WAIT_MS = 15_000L
