@@ -1,0 +1,59 @@
+# ReChord Listen Together on a shared server.
+#
+# No port is opened on the host: the tunnel dials out to Cloudflare, and only the
+# tunnel can reach the party server. Together the two may use at most a quarter of
+# one processor core and 512 MB of memory, so nothing else on the host is crowded
+# out. A container that goes over its memory is restarted alone.
+name: rechord-party
+
+x-limits: &limits
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  logging:
+    driver: json-file
+    options: { max-size: 5m, max-file: "2" }
+
+services:
+  party:
+    <<: *limits
+    image: ${PARTY_IMAGE:-ghcr.io/sanketh2o11/rechord-party:latest}
+    cpus: 0.15
+    mem_limit: 320m
+    memswap_limit: 320m
+    ulimits: { nofile: 8192 }
+    networks: [inside]
+    environment:
+      PORT: "8000"
+      JAM_TRUST_PROXY: "true"
+      JAM_PUBLIC_ORIGIN: https://party.sankethsh.dev
+      JAM_MAX_PARTIES: "200"
+      JAM_MAX_MEMBERS: "5"
+      JAM_STATE_HEARTBEAT_MS: "5000"
+      JAM_MAX_UPCOMING_QUEUE: "25"
+      JAM_CREATE_RATE_PER_MINUTE: "2"
+      JAM_CONNECTION_IDLE_MS: "900000"
+
+  tunnel:
+    <<: *limits
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate run
+    cpus: 0.10
+    mem_limit: 192m
+    memswap_limit: 192m
+    ulimits: { nofile: 8192 }
+    depends_on: [party]
+    networks: [inside, outside]
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
+    secrets: [tunnel_token]
+
+networks:
+  inside: { internal: true }
+  outside: {}
+
+secrets:
+  tunnel_token:
+    file: ./tunnel_token

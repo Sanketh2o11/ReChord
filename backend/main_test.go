@@ -34,6 +34,7 @@ func setupTestServer() *httptest.Server {
 	mux.HandleFunc("GET /api/stats/live", handleLiveStats)
 	mux.HandleFunc("GET /api/stats/live/badge.svg", handleLiveBadge)
 	mux.HandleFunc("GET /invite/{code}", handleInviteLanding)
+	mux.HandleFunc("GET /.well-known/assetlinks.json", handleAssetLinks)
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)
 
 	return httptest.NewServer(corsMiddleware(mux))
@@ -510,6 +511,37 @@ func TestInviteLanding(t *testing.T) {
 	}
 	if !strings.Contains(content, code) {
 		t.Errorf("Expected HTML content to contain party code %s", code)
+	}
+	for _, want := range []string{appPackage, "https://github.com/Sanketh2o11/ReChord/releases/latest"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("Expected the invite page to contain %s", want)
+		}
+	}
+	if strings.Contains(content, "kushagrasinghx") || strings.Contains(content, "BitChord") {
+		t.Errorf("Expected the invite page to name ReChord only, got: %s", content)
+	}
+}
+
+func TestAssetLinks(t *testing.T) {
+	ts := setupTestServer()
+	defer ts.Close()
+
+	res, err := http.Get(ts.URL + "/.well-known/assetlinks.json")
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("GET assetlinks.json failed: %v, err %v", res, err)
+	}
+	var links []struct {
+		Target struct {
+			PackageName  string   `json:"package_name"`
+			Fingerprints []string `json:"sha256_cert_fingerprints"`
+		} `json:"target"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&links); err != nil || len(links) != 1 {
+		t.Fatalf("Expected one association, got %v, err %v", links, err)
+	}
+	target := links[0].Target
+	if target.PackageName != appPackage || len(target.Fingerprints) != 1 || len(target.Fingerprints[0]) != 95 {
+		t.Errorf("Unexpected association: %+v", target)
 	}
 }
 

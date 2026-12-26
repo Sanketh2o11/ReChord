@@ -1,0 +1,112 @@
+name: Party server
+on:
+  push:
+    branches: ['server/**']
+    tags: ['party-server-v*']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  # Pretend listeners against the real container with the real limits, on the
+  # same kind of processor as the server it is meant for.
+  load:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 1000 listeners, members: 5, cpus: '0.15' }
+          - { name: 2000 listeners, members: 10, cpus: '0.15' }
+          - { name: 2000 listeners with a quarter core, members: 10, cpus: '0.25' }
+    name: ${{ matrix.name }}
+    env:
+      PARTY_IMAGE: rechord-party:test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Build the image and the pretend listeners
+        run: |
+          docker build -q -t "$PARTY_IMAGE" backend
+          docker image inspect "$PARTY_IMAGE" --format 'image bytes: {{.Size}}, {{.Architecture}}'
+          (cd backend && go build -o "$RUNNER_TEMP/loadtest" ./tools/loadtest)
+      - name: Start it as the server would
+        working-directory: backend/deploy/rechord
+        run: |
+          echo not-a-real-token > tunnel_token
+          sudo chown 65532 tunnel_token && sudo chmod 400 tunnel_token
+          docker compose config -q
+          docker compose up -d party
+          # Reachable by the tunnel's network, and with no way out from there.
+          probe='docker run --rm --network rechord-party_inside curlimages/curl:8.17.0 -sS -m 8'
+          sleep 2
+          $probe http://party:8000/healthz | grep '"ok":true'
+          if $probe -o /dev/null https://www.cloudflare.com; then echo 'the inside network reaches the internet'; exit 1; fi
+          test -z "$(docker port rechord-party-party-1)"
+          # The tunnel must get as far as reading its token file.
+          docker compose run --rm --no-deps tunnel 2>&1 | tee tunnel.log || true
+          grep -i 'token is not valid' tunnel.log
+          docker compose down
+          # From here on the same container, but reachable from the runner.
+          printf '%s\n' 'services:' '  party:' '    cpus: ${{ matrix.cpus }}' '    networks: !override [outside]' '    ports: ["127.0.0.1:8000:8000"]' > "$RUNNER_TEMP/ci.yaml"
+          docker compose -f compose.yaml -f "$RUNNER_TEMP/ci.yaml" up -d party
+          docker inspect rechord-party-party-1 --format 'cpu {{.HostConfig.NanoCpus}} memory {{.HostConfig.Memory}} read-only {{.HostConfig.ReadonlyRootfs}} user {{.Config.User}}'
+          sleep 2
+          curl -fsS http://127.0.0.1:8000/healthz
+      - name: Load
+        run: |
+          ulimit -n 65536
+          id=$(docker inspect rechord-party-party-1 --format '{{.Id}}')
+          group=/sys/fs/cgroup/system.slice/docker-$id.scope
+          before=$(awk '$1=="usage_usec"{print $2}' "$group/cpu.stat"); began=$(date +%s)
+          status=0
+          "$RUNNER_TEMP/loadtest" -parties 200 -members ${{ matrix.members }} || status=$?
+          after=$(awk '$1=="usage_usec"{print $2}' "$group/cpu.stat"); took=$(( $(date +%s) - began ))
+          echo "processor: $(( (after - before) / took / 100 )) hundredths of a percent of one core on average, over ${took}s"
+          echo "memory peak: $(( $(cat "$group/memory.peak") / 1048576 )) MB"
+          grep -E 'nr_periods|nr_throttled|throttled_usec' "$group/cpu.stat"
+          docker inspect rechord-party-party-1 --format 'out of memory: {{.State.OOMKilled}}, restarts: {{.RestartCount}}'
+          docker stats --no-stream
+          cat /proc/net/dev | awk '/docker|br-/{print $1, "received", $2, "sent", $10}'
+          docker logs --tail 20 rechord-party-party-1
+          test "$(docker inspect rechord-party-party-1 --format '{{.RestartCount}}')" = 0
+          exit $status
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/party-server-v')
+    needs: [tests, load]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          image=ghcr.io/sanketh2o11/rechord-party
+          docker build -t "$image:${GITHUB_REF_NAME#party-server-}" -t "$image:latest" backend
+          docker push --all-tags "$image"
