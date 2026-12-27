@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sanketh2o11/ReChord/releases/download/v1.13/ReChord-v1.13.apk"><img src="docs/download.png" width="238" alt="Download ReChord 1.13 for Android"></a>
+  <a href="https://github.com/Sanketh2o11/ReChord/releases/download/v1.13.1/ReChord-v1.13.1.apk"><img src="docs/download.png" width="238" alt="Download ReChord 1.13.1 for Android"></a>
 </p>
 
 > [!IMPORTANT]
