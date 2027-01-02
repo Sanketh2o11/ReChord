@@ -41,7 +41,7 @@ private const val COLOUR_RATE = 3.5f
 /** The share of the way to the new colour to go in [seconds]. */
 internal fun colourShare(seconds: Float): Float = 1f - exp(-seconds * COLOUR_RATE)
 
-internal fun Color.isCloseTo(other: Color): Boolean =
+internal fun Color.hasReached(other: Color): Boolean =
     abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue) < 0.02f
 
 /** [target], faded to as the dots are. At once where [snap] is set. */
@@ -54,7 +54,7 @@ internal fun rememberFadingColor(target: Color, snap: Boolean): State<Color> {
         while (color.value != target) {
             withFrameNanos { now ->
                 val next = lerp(color.value, target, colourShare((now - last) / 1e9f))
-                color.value = if (next.isCloseTo(target)) target else next
+                color.value = if (next.hasReached(target)) target else next
                 last = now
             }
         }

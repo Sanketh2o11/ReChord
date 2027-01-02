@@ -369,7 +369,7 @@ private class VinylMotion {
             middle = lerp(middle, target.middle, share)
             outer = lerp(outer, target.outer, share)
             coloured = true
-            colourSettled = inner.isCloseTo(target.inner) && middle.isCloseTo(target.middle) && outer.isCloseTo(target.outer)
+            colourSettled = inner.hasReached(target.inner) && middle.hasReached(target.middle) && outer.hasReached(target.outer)
         }
 
         val needleTarget = when {
