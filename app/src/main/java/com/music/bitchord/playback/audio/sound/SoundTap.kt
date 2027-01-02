@@ -40,6 +40,7 @@ class SoundTap internal constructor(
         val markTimeUs = LongArray(MARKS)
         val markRate = IntArray(MARKS)
         val markGeneration = IntArray(MARKS)
+        val markNewSong = BooleanArray(MARKS)
 
         // One entry per analysis hop.
         val timeUs = LongArray(RESULTS)
@@ -77,6 +78,9 @@ class SoundTap internal constructor(
         private set
 
     @Volatile private var speed = 1f
+
+    // Audio thread only: the next block is the first of another song.
+    private var newSong = false
 
     // A sequence lock around the clock: odd while the audio thread is writing.
     @Volatile private var clockSequence = 0
@@ -117,6 +121,8 @@ class SoundTap internal constructor(
         into.markTimeUs[slot] = presentationTimeUs
         into.markRate[slot] = sampleRate
         into.markGeneration[slot] = generation
+        into.markNewSong[slot] = newSong
+        newSong = false
         marks = count + 1
     }
 
@@ -146,6 +152,11 @@ class SoundTap internal constructor(
             }
         }
         return UNKNOWN
+    }
+
+    /** Audio thread: one song has run into the next without a flush. */
+    fun newSong() {
+        newSong = true
     }
 
     fun flush() {

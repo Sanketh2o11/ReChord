@@ -4,13 +4,13 @@ import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import com.music.bitchord.BuildConfig
-import androidx.media3.common.PlaybackParameters
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.sound.SoundTap
 import java.nio.ByteBuffer
@@ -415,7 +415,10 @@ class PrecisionAudioSink(
      * first, is not.
      */
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
-        if (streaming) dspChain.onStreamBoundary()
+        if (streaming) {
+            dspChain.onStreamBoundary()
+            soundTap?.newSong()
+        }
         streamOffsetUs = outputStreamOffsetUs
         super.setOutputStreamOffsetUs(outputStreamOffsetUs)
     }

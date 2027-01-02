@@ -105,6 +105,88 @@ class SoundMeterTest {
         }
     }
 
+    /** Writes and reads together, a 60 Hz screen 0.5 s behind, handing every frame to [each]. */
+    private fun Rig.play(seconds: Double, signal: (Double) -> Float, each: (SoundFrame) -> Unit) {
+        val frame = SoundFrame()
+        var t = 0.05
+        repeat((seconds * 10).toInt()) { chunk ->
+            write(0.1, signal = signal)
+            while (t < (chunk + 1) * 0.1 - 0.5) {
+                heardAt(t, frame)?.let(each)
+                t += 1.0 / 60
+            }
+        }
+    }
+
+    @Test
+    fun `low sample rates are read, and a band above half the rate stays empty`() {
+        for (rate in intArrayOf(8_000, 16_000, 22_050, 24_000, 32_000)) {
+            for ((band, hz) in listOf(0 to 80.0, 1 to 1_000.0)) {
+                val rig = Rig(rate)
+                rig.watch()
+                rig.write(2.0, signal = tone(hz))
+                val frame = rig.heardAt(1.0)!!
+                val levels = floatArrayOf(frame.bass, frame.melody)
+                assertTrue("$hz Hz at $rate", levels[band] > 0.9f)
+                assertTrue("$hz Hz at $rate", levels[1 - band] < 0.1f)
+                assertEquals("$hz Hz at $rate", 0f, frame.highs, 0.05f)
+            }
+        }
+    }
+
+    @Test
+    fun `a soft song's low notes are neither loud bass nor beats`() {
+        val melody = tone(1_000.0)
+        // 20 dB under the melody: held, then struck twice a second.
+        val held = tone(70.0, 0.05)
+        val struck: (Double) -> Float = { t ->
+            val since = t % 0.5
+            (0.05 * minOf(1.0, since / 0.002) * exp(-since / 0.15) * sin(2 * PI * 70 * since)).toFloat()
+        }
+        for (low in listOf(held, struck)) {
+            val rig = Rig()
+            rig.watch()
+            var loudest = 0f
+            var first = -1
+            var last = -1
+            rig.play(5.0, { t -> melody(t) + low(t) }) { frame ->
+                loudest = maxOf(loudest, frame.bass)
+                if (first < 0) first = frame.bassHits
+                last = frame.bassHits
+            }
+            assertTrue("bass read $loudest", loudest < 0.3f)
+            assertEquals(first, last)
+        }
+    }
+
+    @Test
+    fun `a kick under a melody of similar loudness is still a beat`() {
+        val melody = tone(1_000.0, 0.4)
+        val kick = kicks(128.0, 0.5)
+        val rig = Rig()
+        rig.watch()
+        var loudest = 0f
+        var first = -1
+        var last = -1
+        rig.play(8.0, { t -> melody(t) + kick(t) }) { frame ->
+            loudest = maxOf(loudest, frame.bass)
+            if (first < 0) first = frame.bassHits
+            last = frame.bassHits
+        }
+        assertTrue("bass read $loudest", loudest > 0.7f)
+        assertTrue("${last - first} beats", last - first >= 14)
+    }
+
+    @Test
+    fun `a soft song after a loud one, with no flush, is measured against itself`() {
+        val rig = Rig()
+        rig.watch()
+        rig.write(3.0, signal = tone(1_000.0, 0.8))
+        rig.tap.newSong()
+        rig.write(1.0, signal = tone(80.0, 0.04))
+        assertTrue(rig.heardAt(3.3)!!.bass > 0.9f)
+    }
+
     @Test
     fun `a held bass note is one sound, not a run of beats`() {
         val rig = Rig()

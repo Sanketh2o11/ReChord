@@ -49,8 +49,8 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
     private var peakDb = SILENT_DB
     private val bandPeakDb = FloatArray(3) { SILENT_DB }
 
-    private val bassOnset = Onset(30f, 150f, minGapFrames = 20)
-    private val melodyOnset = Onset(250f, 2200f, minGapFrames = 10)
+    private val bassOnset = Onset(30f, 150f, minGapFrames = 20, minLevel = 0.5f)
+    private val melodyOnset = Onset(250f, 2200f, minGapFrames = 10, minLevel = 0.25f)
 
     // Frames wait here until the hops after them have said whether they were a hit.
     private val heldTimeUs = LongArray(HELD)
@@ -59,6 +59,9 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
     private val heldHighs = FloatArray(HELD)
     private val heldRough = FloatArray(HELD)
     private var frame = 0
+
+    // Samples still to come before the window holds only the song that has just begun.
+    private var peaksDueIn = 0
 
     // Never reset: only a change means anything to the drawing.
     private var bassHits = 0
@@ -87,6 +90,9 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
             restart(of, sampleRate)
         }
         nextTimeUs = timeUs + frames * 1_000_000L / sampleRate
+        if (from.markNewSong[slot]) {
+            if (filled == 0) forgetPeaks() else peaksDueIn = SIZE
+        }
 
         val decimatedRate = sampleRate / factor
         val hop = decimatedRate / 100
@@ -98,6 +104,7 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
             pendingSum = 0f
             pendingCount = 0
             if (filled < SIZE) filled++
+            if (peaksDueIn > 0 && --peaksDueIn == 0) forgetPeaks()
             if (++sinceHop >= hop && filled == SIZE) {
                 sinceHop = 0
                 val endUs = timeUs + (i + 1) * 1_000_000L / sampleRate
@@ -109,13 +116,12 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
     }
 
     private fun restart(of: Int, sampleRate: Int) {
-        if (of != generation) {
-            peakDb = SILENT_DB
-            bandPeakDb.fill(SILENT_DB)
-        }
+        if (of != generation || peaksDueIn > 0) forgetPeaks()
+        peaksDueIn = 0
         generation = of
         rate = sampleRate
         factor = when {
+            sampleRate >= 320_000 -> 8
             sampleRate >= 160_000 -> 4
             sampleRate >= 80_000 -> 2
             else -> 1
@@ -128,6 +134,14 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
         frame = 0
         bassOnset.reset()
         melodyOnset.reset()
+    }
+
+    /** Levels and hits are relative to the song's own loudness; a new song starts again. */
+    private fun forgetPeaks() {
+        peakDb = SILENT_DB
+        bandPeakDb.fill(SILENT_DB)
+        bassOnset.settle()
+        melodyOnset.settle()
     }
 
     private fun analyse(sampleRate: Int, timeUs: Long) {
@@ -146,9 +160,10 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
 
         val fall = PEAK_FALL_DB_PER_SECOND / 100f
         peakDb = maxOf(bassDb, melodyDb, highsDb, roughDb, peakDb - fall)
-        val bass = level(0, bassDb, 24f, fall)
-        val melody = level(1, melodyDb, 30f, fall)
-        val highs = level(2, highsDb, 30f, fall)
+        // Bass has to be close to the song's loudest band to count; highs are naturally far under it.
+        val bass = level(0, bassDb, underPeakDb = 6f, rangeDb = 18f, fall)
+        val melody = level(1, melodyDb, underPeakDb = 18f, rangeDb = 30f, fall)
+        val highs = level(2, highsDb, underPeakDb = 30f, rangeDb = 30f, fall)
 
         val slot = frame % HELD
         heldTimeUs[slot] = timeUs
@@ -183,13 +198,16 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
 
     private fun bandDb(low: Float, high: Float, width: Float): Float {
         var sum = 0f
-        for (k in ceil(low / width).toInt()..floor(high / width).toInt()) sum += power[k]
+        // Empty, and so silent, for a band wholly above half the sample rate.
+        for (k in ceil(low / width).toInt()..lastBin(high, width)) sum += power[k]
         return 10f * log10(sum + 1e-12f)
     }
 
-    private fun level(band: Int, db: Float, rangeDb: Float, fall: Float): Float {
-        // A band far under the rest of the song stays low instead of having its hiss turned up.
-        val top = maxOf(db, bandPeakDb[band] - fall, peakDb - 30f, QUIETEST_PEAK_DB)
+    private fun lastBin(high: Float, width: Float): Int = minOf(power.size - 1, floor(high / width).toInt())
+
+    private fun level(band: Int, db: Float, underPeakDb: Float, rangeDb: Float, fall: Float): Float {
+        // A band far under the rest of the song stays low instead of being turned up to fill its range.
+        val top = maxOf(db, bandPeakDb[band] - fall, peakDb - underPeakDb, QUIETEST_PEAK_DB)
         bandPeakDb[band] = top
         if (db < GATE_DB) return 0f
         return ((db - (top - rangeDb)) / rangeDb).coerceIn(0f, 1f)
@@ -199,7 +217,7 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
     private fun roughness(db: Float, width: Float): Float {
         if (db < GATE_DB) return 0f
         val low = ceil(2600f / width).toInt()
-        val high = floor(5200f / width).toInt()
+        val high = lastBin(5200f, width)
         var logs = 0f
         var sum = 0f
         for (k in low..high) {
@@ -247,15 +265,27 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
         }
     }
 
-    private inner class Onset(private val low: Float, private val high: Float, private val minGapFrames: Int) {
+    private inner class Onset(
+        private val low: Float,
+        private val high: Float,
+        private val minGapFrames: Int,
+        private val minLevel: Float,
+    ) {
         private val now = FloatArray(MAX_BINS)
         private val one = FloatArray(MAX_BINS)
         private val two = FloatArray(MAX_BINS)
         private val flux = FloatArray(HELD)
         private val level = FloatArray(HELD)
         private var last = -1_000
+        private var compared = 0
+
+        /** The loudness floor has moved: the next two hops are not a rise over the ones before. */
+        fun settle() {
+            compared = 0
+        }
 
         fun reset() {
+            settle()
             one.fill(0f)
             two.fill(0f)
             flux.fill(0f)
@@ -266,7 +296,7 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
         /** Takes the spectrum of hop number [frame]. */
         fun add(width: Float, bandLevel: Float) {
             val first = maxOf(1, ceil(low / width).toInt())
-            val bins = minOf(MAX_BINS, floor(high / width).toInt() - first + 1)
+            val bins = (lastBin(high, width) - first + 1).coerceIn(1, MAX_BINS)
             // Floored, so that digital silence before the first sound is not read as full.
             val floorDb = maxOf(peakDb, QUIETEST_PEAK_DB) - ONSET_RANGE_DB
             var rise = 0f
@@ -284,7 +314,8 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
             one.copyInto(two, endIndex = bins)
             now.copyInto(one, endIndex = bins)
             // The first two hops have nothing to be compared with.
-            flux[frame % HELD] = if (frame < 2) 0f else rise / bins
+            flux[frame % HELD] = if (compared < 2) 0f else rise / bins
+            compared++
             level[frame % HELD] = bandLevel
         }
 
@@ -301,7 +332,7 @@ internal class SoundAnalyzer(private val tap: SoundTap) {
             var sum = 0f
             val from = maxOf(0, index - MEAN_FRAMES)
             for (i in from..index) sum += flux[i % HELD]
-            if (value < sum / (index - from + 1) + ONSET_DELTA || loud < 0.25f) return false
+            if (value < sum / (index - from + 1) + ONSET_DELTA || loud < minLevel) return false
             last = index
             return true
         }

@@ -178,7 +178,7 @@ class SoundMeter internal constructor(
         /** The player's sinks and the screen share one process. */
         val shared = SoundMeter()
 
-        private const val POLL_MS = 10L
+        private const val POLL_MS = 30L
         private const val AUDIBLE = 0.01f
 
         /** A drawn frame reaches the glass about this long after it is read. */
