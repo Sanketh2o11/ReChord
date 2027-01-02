@@ -335,4 +335,5 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="vinyl_needle">Needle, drag to move through the song</string>
 </resources>

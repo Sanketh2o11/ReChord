@@ -239,4 +239,5 @@
         <item quantity="one">%1$d elemento</item>
         <item quantity="other">%1$d elementos</item>
     </plurals>
+    <string name="vinyl_needle">Aguja, arrastra para avanzar o retroceder en la canción</string>
 </resources>

@@ -241,4 +241,5 @@
         <item quantity="many">%1$d элементов</item>
         <item quantity="other">%1$d элемента</item>
     </plurals>
+    <string name="vinyl_needle">Игла: перетаскивайте, чтобы перемещаться по треку</string>
 </resources>

@@ -239,4 +239,5 @@
         <item quantity="one">%1$d Element</item>
         <item quantity="other">%1$d Elemente</item>
     </plurals>
+    <string name="vinyl_needle">Tonnadel, ziehen, um im Song zu springen</string>
 </resources>

@@ -239,4 +239,5 @@
         <item quantity="one">%1$d élément</item>
         <item quantity="other">%1$d éléments</item>
     </plurals>
+    <string name="vinyl_needle">Aiguille, faites glisser pour vous déplacer dans le morceau</string>
 </resources>

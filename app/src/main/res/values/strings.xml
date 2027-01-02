@@ -406,9 +406,11 @@
     <string name="player_theme_default">Default</string>
     <string name="player_theme_legacy">Legacy</string>
     <string name="player_theme_simple">Simple</string>
+    <string name="player_theme_vinyl">Vinyl</string>
     <string name="player_theme_default_subtitle">The cover\'s own colours carry on below it</string>
     <string name="player_theme_simple_subtitle">A soft blur of the cover behind the whole player</string>
     <string name="player_theme_legacy_subtitle">Brings back the drifting colour blobs behind the player from v1.5</string>
+    <string name="player_theme_vinyl_subtitle">A spinning record that moves with the music</string>
     <string name="animated_cover_art">Animated cover art</string>
     <string name="lock_screen_player">Lock screen player</string>
     <string name="lock_screen_player_subtitle">Shows the song full screen over the lock screen while music plays. Swipe up to unlock</string>

@@ -333,4 +333,5 @@
         <item quantity="one">%1$d مورد</item>
         <item quantity="other">%1$d مورد</item>
     </plurals>
+    <string name="vinyl_needle">سوزن، برای جابه‌جایی در آهنگ بکشید</string>
 </resources>

@@ -1341,9 +1341,11 @@
     <string name="player_theme_default">Standard</string>
     <string name="player_theme_legacy">Klassiskt</string>
     <string name="player_theme_simple">Enkelt</string>
+    <string name="player_theme_vinyl">Vinyl</string>
     <string name="player_theme_default_subtitle">Omslagets egna färger fortsätter nedanför det</string>
     <string name="player_theme_simple_subtitle">En mjuk oskärpa av omslaget bakom hela spelaren</string>
     <string name="player_theme_legacy_subtitle">Tar tillbaka de svävande färgfläckarna bakom spelaren från v1.5</string>
+    <string name="player_theme_vinyl_subtitle">En snurrande skiva som rör sig till musiken</string>
     <string name="hide_lyrics_preview">Dölj förhandsvisning av låttext</string>
     <string name="hide_lyrics_preview_subtitle">Döljer låttextraden på spelarens huvudskärm</string>
     <string name="full_screen_detail_cover">Omslag i helskärm för album/spellistor</string>

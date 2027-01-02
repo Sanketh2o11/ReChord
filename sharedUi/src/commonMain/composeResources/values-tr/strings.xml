@@ -239,4 +239,5 @@
         <item quantity="one">%1$d öğe</item>
         <item quantity="other">%1$d öğe</item>
     </plurals>
+    <string name="vinyl_needle">İğne, şarkıda ilerlemek için sürükleyin</string>
 </resources>

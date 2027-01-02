@@ -238,4 +238,5 @@
     <plurals name="library_item_count">
         <item quantity="other">%1$d 项</item>
     </plurals>
+    <string name="vinyl_needle">唱针，拖动即可在歌曲中移动</string>
 </resources>

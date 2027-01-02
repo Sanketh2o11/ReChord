@@ -333,4 +333,5 @@
         <item quantity="one">%1$d objekt</item>
         <item quantity="other">%1$d objekt</item>
     </plurals>
+    <string name="vinyl_needle">Nål, dra för att flytta dig i låten</string>
 </resources>

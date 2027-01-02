@@ -386,9 +386,11 @@
     <string name="player_theme_default">پیش‌فرض</string>
     <string name="player_theme_legacy">قدیمی</string>
     <string name="player_theme_simple">ساده</string>
+    <string name="player_theme_vinyl">وینیل</string>
     <string name="player_theme_default_subtitle">رنگ‌های خود جلد در زیر آن امتداد پیدا می‌کنند</string>
     <string name="player_theme_simple_subtitle">یک تارشدگی ملایم از جلد در پشت کل پخش‌کننده</string>
     <string name="player_theme_legacy_subtitle">حباب‌های رنگی متحرک پشت پخش‌کننده از نسخهٔ ۱.۵ را برمی‌گرداند</string>
+    <string name="player_theme_vinyl_subtitle">صفحه‌ای چرخان که با موسیقی حرکت می‌کند</string>
     <string name="animated_cover_art">جلد متحرک</string>
     <string name="lock_screen_player">پخش‌کنندهٔ صفحهٔ قفل</string>
     <string name="lock_screen_player_subtitle">هنگام پخش موسیقی، آهنگ را به‌صورت تمام‌صفحه روی صفحهٔ قفل نشان می‌دهد. برای باز کردن قفل، به بالا بکشید</string>

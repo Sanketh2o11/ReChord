@@ -1005,10 +1005,12 @@
     <string name="player_theme_default">Domyślny</string>
     <string name="player_theme_legacy">Klasyczny</string>
     <string name="player_theme_simple">Prosty</string>
+    <string name="player_theme_vinyl">Winyl</string>
     <string name="player_theme_default_subtitle">Kolory okładki ciągną się pod nią</string>
     <string name="player_theme_simple_subtitle">Rozmyta okładka za całym odtwarzaczem</string>
 
     <string name="player_theme_legacy_subtitle">Przywraca płynne plamy kolorów z wersji v1.5</string>
+    <string name="player_theme_vinyl_subtitle">Obracająca się płyta, która porusza się w rytm muzyki</string>
 
     <string name="liquid_glass">Płynne szkło</string>
 

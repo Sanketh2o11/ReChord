@@ -321,4 +321,5 @@
     <plurals name="library_item_count">
         <item quantity="other">%1$d개 항목</item>
     </plurals>
+    <string name="vinyl_needle">바늘, 드래그하여 곡 내에서 이동</string>
 </resources>

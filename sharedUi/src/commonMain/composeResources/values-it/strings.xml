@@ -239,4 +239,5 @@
         <item quantity="one">%1$d elemento</item>
         <item quantity="other">%1$d elementi</item>
     </plurals>
+    <string name="vinyl_needle">Puntina, trascina per spostarti nel brano</string>
 </resources>

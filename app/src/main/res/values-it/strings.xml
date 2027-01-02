@@ -989,10 +989,12 @@
     <string name="player_theme_default">Predefinito</string>
     <string name="player_theme_legacy">Classico</string>
     <string name="player_theme_simple">Semplice</string>
+    <string name="player_theme_vinyl">Vinile</string>
     <string name="player_theme_default_subtitle">I colori della copertina proseguono sotto di essa</string>
     <string name="player_theme_simple_subtitle">La copertina sfocata dietro tutto il lettore</string>
 
     <string name="player_theme_legacy_subtitle">Ripristina le sfumature di colore animate dietro il lettore della v1.5</string>
+    <string name="player_theme_vinyl_subtitle">Un disco che gira e si muove con la musica</string>
 
     <string name="lyrics_debug_logs">Log di debug dei testi</string>
 

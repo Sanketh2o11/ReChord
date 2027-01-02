@@ -362,9 +362,11 @@
     <string name="player_theme_default">기본</string>
     <string name="player_theme_legacy">이전</string>
     <string name="player_theme_simple">심플</string>
+    <string name="player_theme_vinyl">바이닐</string>
     <string name="player_theme_default_subtitle">커버의 색상이 아래로 이어집니다</string>
     <string name="player_theme_simple_subtitle">플레이어 전체 뒤에 흐린 커버를 표시합니다</string>
     <string name="player_theme_legacy_subtitle">v1.5 버전의 플레이어 뒤에서 떠다니던 색상 거품을 다시 표시합니다</string>
+    <string name="player_theme_vinyl_subtitle">음악에 맞춰 움직이는 회전 레코드</string>
     <string name="animated_cover_art">움직이는 앨범 아트</string>
     <string name="lock_screen_player">잠금 화면 플레이어</string>
     <string name="lock_screen_player_subtitle">음악이 재생되는 동안 잠금 화면 위에 곡을 전체 화면으로 표시합니다. 위로 스와이프하면 잠금이 해제됩니다</string>

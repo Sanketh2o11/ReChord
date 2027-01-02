@@ -270,9 +270,11 @@
     <string name="player_theme_default">Mặc định</string>
     <string name="player_theme_legacy">Cổ điển</string>
     <string name="player_theme_simple">Đơn giản</string>
+    <string name="player_theme_vinyl">Đĩa than</string>
     <string name="player_theme_default_subtitle">Màu của ảnh bìa kéo dài xuống bên dưới</string>
     <string name="player_theme_simple_subtitle">Ảnh bìa làm mờ phía sau toàn bộ trình phát</string>
     <string name="player_theme_legacy_subtitle">Mang lại các đốm màu chuyển động phía sau trình phát từ phiên bản 1.5</string>
+    <string name="player_theme_vinyl_subtitle">Đĩa xoay chuyển động theo nhạc</string>
     <string name="animated_cover_art">Ảnh bìa động</string>
     <string name="lock_screen_player">Trình phát trên màn hình khóa</string>
     <string name="lock_screen_player_subtitle">Hiển thị bài hát toàn màn hình trên màn hình khóa khi đang phát nhạc. Vuốt lên để mở khóa</string>

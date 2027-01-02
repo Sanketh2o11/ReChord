@@ -980,10 +980,12 @@
     <string name="player_theme_default">Par défaut</string>
     <string name="player_theme_legacy">Classique</string>
     <string name="player_theme_simple">Simple</string>
+    <string name="player_theme_vinyl">Vinyle</string>
     <string name="player_theme_default_subtitle">Les couleurs de la pochette se prolongent en dessous</string>
     <string name="player_theme_simple_subtitle">La pochette floutée derrière tout le lecteur</string>
 
     <string name="player_theme_legacy_subtitle">Restaure les formes colorées animées de la v1.5</string>
+    <string name="player_theme_vinyl_subtitle">Un disque qui tourne et bouge avec la musique</string>
 
     <string name="liquid_glass">Verre liquide</string>
 

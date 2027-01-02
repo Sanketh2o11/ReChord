@@ -240,4 +240,5 @@
         <item quantity="two">%1$d פריטים</item>
         <item quantity="other">%1$d פריטים</item>
     </plurals>
+    <string name="vinyl_needle">מחט, גררו כדי לנוע בשיר</string>
 </resources>
