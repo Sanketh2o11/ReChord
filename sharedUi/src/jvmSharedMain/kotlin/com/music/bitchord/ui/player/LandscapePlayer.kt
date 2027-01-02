@@ -363,6 +363,8 @@ internal fun LandscapeArtwork(
     art: PlayerArtwork,
     autoMixFrames: AutoMixCoverFrames?,
     artLoaded: Boolean,
+    /** Zero where something else is drawn in the cover's place: the vinyl player's record. */
+    coverAlpha: () -> Float = { 1f },
     canvas: CanvasArtwork?,
     canvasPair: AutoMixCanvasTracks?,
     canvasRendered: Boolean,
@@ -411,6 +413,7 @@ internal fun LandscapeArtwork(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = coverAlpha() }
                 // What `.shadow` and then `.clip` laid down, asked for in the
                 // layers' own blocks so a docking player can move them
                 // without recomposing the sleeve.

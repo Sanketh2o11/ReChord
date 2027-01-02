@@ -272,6 +272,11 @@ internal class PlayerScrub {
         value = to
     }
 
+    /** Ends a drag without moving the song: the vinyl player's needle lifted off the record. */
+    fun cancel() {
+        scrubbing = false
+    }
+
     fun release(seekTo: (Float) -> Unit) {
         pendingSeek = value
         seekTo(value)

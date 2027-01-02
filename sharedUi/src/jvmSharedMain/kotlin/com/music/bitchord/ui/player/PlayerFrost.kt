@@ -82,6 +82,8 @@ internal fun FrostedPlayerFrame(
     chrome: Boolean,
     /** [LocalChromeSoftened], alongside [chrome]. */
     softened: Boolean = false,
+    /** [LocalPlayerAccent], alongside [chrome]. */
+    accent: Color? = null,
     frost: PlayerFrost?,
     live: Boolean,
     /** Read off composition, so a panel opening recomposes nothing here. */
@@ -109,6 +111,7 @@ internal fun FrostedPlayerFrame(
             CompositionLocalProvider(
                 LocalPlayerChrome provides chrome,
                 LocalChromeSoftened provides softened,
+                LocalPlayerAccent provides accent,
                 content = content,
             )
         }

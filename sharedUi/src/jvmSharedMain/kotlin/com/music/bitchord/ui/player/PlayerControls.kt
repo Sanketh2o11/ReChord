@@ -1191,8 +1191,12 @@ internal data class SliderInk(val active: Color, val inactive: Color, val marker
 
 /** Null where the bars are drawn as they always were. */
 @Composable
-internal fun sliderInk(): SliderInk? =
-    if (LocalPlayerChrome.current && SLIDERS_DODGED) {
+internal fun sliderInk(): SliderInk? {
+    // The vinyl player's bars are in its cover's colour.
+    LocalPlayerAccent.current?.let {
+        return SliderInk(active = it, inactive = Color.White.copy(alpha = 0.26f), marker = Color.White.copy(alpha = 0.5f))
+    }
+    return if (LocalPlayerChrome.current && SLIDERS_DODGED) {
         SliderInk(
             active = sliderChromeInk(),
             // Enough of the cover to read as track, well short of the played part.
@@ -1202,6 +1206,7 @@ internal fun sliderInk(): SliderInk? =
     } else {
         null
     }
+}
 
 /**
  * Circular hit target used for the track menu and the like control.
@@ -1690,7 +1695,7 @@ private fun PillSegment(
     ) {
         val tint = when {
             vibrant && chrome -> brightRowInk()
-            !highlighted -> chromeWhite(0.75f)
+            !highlighted -> LocalPlayerAccent.current ?: chromeWhite(0.75f)
             chrome -> Color.White.copy(alpha = CHROME_FULL_ALPHA)
             else -> Color.White
         }
@@ -1945,7 +1950,7 @@ internal fun BottomGlyph(
         val tint = when {
             vibrant && chrome -> brightRowInk()
             highlighted -> Color.White
-            else -> chromeWhite(0.75f)
+            else -> LocalPlayerAccent.current ?: chromeWhite(0.75f)
         }
         val glyphChrome = when {
             blendInParent -> Modifier

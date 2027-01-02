@@ -37,6 +37,9 @@ enum class PlayerTheme {
 
     /** The cover blurred across the whole screen, as the lyrics and queue are. */
     SIMPLE,
+
+    /** A record turning in the cover's place, over the same blurred backdrop as [SIMPLE]. */
+    VINYL,
 }
 
 /** The surface that was last open inside the expanded player. */

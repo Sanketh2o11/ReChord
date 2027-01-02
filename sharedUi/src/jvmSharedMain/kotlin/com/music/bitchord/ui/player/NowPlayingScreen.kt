@@ -1121,9 +1121,15 @@ fun NowPlayingScreen(
     // Square video thumbnails: the picture takes the sleeve's own slot, cropped
     // to it, in place of the full-width box at the video's shape.
     val squareVideo = videoMode && VideoThumbnails.square
+    // What the main player stands on — see [PlayerTheme].
+    val chosenTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
+    // The record takes the still cover's place, on the simple theme's backdrop.
+    // A music video stays a video.
+    val vinyl = chosenTheme == PlayerTheme.VINYL && !videoMode
+    val playerTheme = if (chosenTheme == PlayerTheme.VINYL) PlayerTheme.SIMPLE else chosenTheme
     val fullCanvasWindow = playerFillsWindow(windowWidth)
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
-    val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
+    val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode || vinyl }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
         coverOccurrence(song, queue, queueIndex)
@@ -1142,9 +1148,9 @@ fun NowPlayingScreen(
     var fullscreenRequested by remember { mutableStateOf(false) }
     val sideways = landscapePlayerAvailable(windowWidth, windowHeight)
     val artworkGate = autoMixArtworkGate()
-    val canvasPair = rememberAutoMixCanvasPair(coverEntry, queue, isPlaying, sideways, fullCanvasWindow, fullBleedArt, artworkGate)
+    val canvasPair = rememberAutoMixCanvasPair(coverEntry, queue, isPlaying && !vinyl, sideways, fullCanvasWindow, fullBleedArt, artworkGate)
     val pair = canvasPair.visual?.takeIf { artworkGate.allows(it.generation) && it.contains(coverEntry) }
-    val promotedCanvas = canvasPair.promoted?.takeIf { it.incoming == coverEntry && !videoMode }
+    val promotedCanvas = canvasPair.promoted?.takeIf { it.incoming == coverEntry && !videoMode && !vinyl }
     // An outgoing Spotify Canvas fades back to its cover as the mix starts, well
     // before the reveal; the reveal then runs cover to cover. See [AutoMixCanvasPair.beginMix].
     val retiringCanvas = pair?.retiringClip?.takeIf { pair.started }
@@ -1159,13 +1165,13 @@ fun NowPlayingScreen(
     val canvasRetiring = retiringCanvas != null && !canvasRetired
     // Read from draw/update lambdas only, so the fade does not recompose the screen.
     val retiringCanvasAlpha: () -> Float = { 1f - canvasRetire.value }
-    val canvas = if (pair?.started == true) {
+    val canvas = (if (pair?.started == true) {
         pair.pinnedClip ?: retiringCanvas.takeIf { canvasRetiring }
-    } else promotedCanvas?.incomingClip ?: sessionCanvas
+    } else promotedCanvas?.incomingClip ?: sessionCanvas).takeUnless { vinyl }
     val staticCanvasMix = pair?.started == true && !pair.liveOutgoing
     // A non-Spotify outgoing clip stops on its frame as the reveal begins.
     val freezeOutgoingCanvas = pair?.liveOutgoing == true && pair.freezeOutgoing
-    val incomingFullWindow = !sideways && fullCanvasWindow && pair?.incomingClip?.source == CanvasSource.SPOTIFY
+    val incomingFullWindow = !vinyl && !sideways && fullCanvasWindow && pair?.incomingClip?.source == CanvasSource.SPOTIFY
     LaunchedEffect(sideways) { if (!sideways) fullscreenRequested = false }
     // A tablet is the other way round: landscape is where it is usually held,
     // so the video stays in the player there as it does upright, and full
@@ -1224,8 +1230,6 @@ fun NowPlayingScreen(
     // frame of the fade, and the still art it governs is an AsyncImage whose
     // request is rebuilt on each pass and so would not be skipped.
     val canvasCover = remember(canvas?.url) { mutableFloatStateOf(if (promotedCanvas?.incomingReady == true) 1f else 0f) }
-    // What the main player stands on — see [PlayerTheme].
-    val playerTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
     // Both meshes follow a playing clip's colours. The blurred still cover has
     // nothing to re-tint, and each read is a GPU readback.
     val tintsOffClip = playerTheme != PlayerTheme.SIMPLE
@@ -1701,7 +1705,7 @@ fun NowPlayingScreen(
     // Only upright — sideways is [LandscapePlayerLayout]'s, which has a
     // full-bleed shape of its own — and only past the tablet line, the widths
     // Settings lists the switch at (see [fullBleedArtworkAvailable]).
-    val heroMode = !videoMode && (
+    val heroMode = !videoMode && !vinyl && (
         spotifyCanvasOnPhone ||
             (fullBleedArt && (playerFillsWindow(windowWidth) || (!sideways && tabletSizedPlayer(windowWidth))))
         )
@@ -1724,6 +1728,7 @@ fun NowPlayingScreen(
         heroMode && pair?.liveOutgoing == true && !pair.liveIncoming
     }
     fun coverLoaded() = autoMixFrames != null || art.loaded
+    val vinylColors = if (vinyl) rememberVinylColors(art.url) else null
     // Sticky, unlike [PlayerArtwork.loaded]: the banner is the shape of the player rather
     // than a property of the track in it. Waiting on each new cover would
     // collapse the banner into a card and blow it back out on every skip —
@@ -2419,7 +2424,9 @@ fun NowPlayingScreen(
         // controls. On over a Canvas: the controls only show with its dim and
         // glass deck up, so the glyphs blend into the blurred, darkened clip.
         // And off everywhere with "Disable blend effects".
-        chrome = !disableBlendEffects && !videoFullscreen,
+        // Nor under the vinyl player, whose controls are in the cover's colour.
+        chrome = !disableBlendEffects && !videoFullscreen && !vinyl,
+        accent = vinylColors?.middle,
         softened = !spotifyCanvasPresentation &&
             (playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.LEGACY),
         frost = frost,
@@ -2480,6 +2487,8 @@ fun NowPlayingScreen(
             // [ARTWORK_PAUSE_SHRINK_SCALE].
             val landscapeArtScale by animateFloatAsState(
                 targetValue = when {
+                    // A paused record stops turning; it doesn't shrink.
+                    vinyl -> ARTWORK_EXPANDED_SCALE
                     !isPlaying -> ARTWORK_PAUSE_SHRINK_SCALE
                     scrub.scrubbing -> ARTWORK_DRAG_SHRINK_SCALE
                     else -> ARTWORK_EXPANDED_SCALE
@@ -2494,7 +2503,7 @@ fun NowPlayingScreen(
             // edge down the left half of the window and feathers into the
             // backdrop, with the lyrics / output / queue row over its foot —
             // see [LandscapePlayerLayout]. A music video keeps its square.
-            val landscapeFullBleed = fullBleedArt && !videoMode
+            val landscapeFullBleed = fullBleedArt && !videoMode && !vinyl
             // And on the player theme's own backdrop, as the portrait banner
             // is, rather than the blurred cover the square sleeve stands on:
             // the default theme's mesh under the main pane, the blurred cover
@@ -2646,6 +2655,9 @@ fun NowPlayingScreen(
                             art = art,
                             autoMixFrames = autoMixFrames,
                             artLoaded = coverLoaded(),
+                            // The record stands in the cover's place, except on
+                            // its way to the mini player.
+                            coverAlpha = { if (!vinyl || docking()) 1f else 0f },
                             canvas = canvas,
                             canvasPair = pair,
                             canvasRendered = canvasRendered,
@@ -2810,6 +2822,26 @@ fun NowPlayingScreen(
                                                 listOf(Color.Black.copy(alpha = artworkStatusScrimAlpha), Color.Transparent),
                                             ),
                                         ),
+                                )
+                            }
+                            if (vinylColors != null) {
+                                VinylStage(
+                                    art = art,
+                                    colors = vinylColors,
+                                    songKey = song.videoId,
+                                    isPlaying = isPlaying,
+                                    shown = shown,
+                                    scrub = scrub,
+                                    durationMs = durationMs,
+                                    controlsLocked = controlsLocked,
+                                    visible = { !docking() && !overlayOpen.value },
+                                    onScrub = onScrub,
+                                    onScrubFinished = onScrubFinished,
+                                    onPlayPause = onPlayPause,
+                                    onBlockedControl = onBlockedControl,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { alpha = if (docking()) 0f else 1f },
                                 )
                             }
                             // The stats belong to the player, not to the sleeve, so
@@ -3119,7 +3151,7 @@ fun NowPlayingScreen(
                 // Mount once, behind the controls. A known portrait aspect changes the
                 // invisible view to full-player bounds before its first frame is shown.
                 if ((heroMode && heroHeight > 0.dp) || incomingFullWindow || clipFullscreen) {
-                    val standbyClip = pair?.incomingClip?.takeIf { !(lyricsOpen || queueOpen) || !collapseDone }
+                    val standbyClip = pair?.incomingClip?.takeIf { !vinyl }?.takeIf { !(lyricsOpen || queueOpen) || !collapseDone }
                     val matchedLiveHero = pair?.liveOutgoing == true && pair.liveIncoming &&
                         sharesHeroRevealFootprint(clipFullscreen, incomingFullWindow, canvasAspect, pair.incomingAspect)
                     if (staticHeroUnderlay != null && pair != null) {
@@ -3860,7 +3892,7 @@ fun NowPlayingScreen(
                         fun bannerShown(): Float = bannerShare() * (1f - p())
                         // The card's paused shrink, let go of as it collapses.
                         // None for a music video: a video doesn't breathe.
-                        fun cardScale(): Float = if (videoMode) 1f else artScale + (1f - artScale) * p()
+                        fun cardScale(): Float = if (videoMode || vinyl) 1f else artScale + (1f - artScale) * p()
                         fun cardRect(): Rect = with(density) {
                             val side = artSize().roundToPx().toFloat()
                             val square = Rect(
@@ -4049,7 +4081,8 @@ fun NowPlayingScreen(
                                         // picture box stands in, still frame first.
                                         // The sleeve is only the collapsed header's
                                         // thumbnail, and what flies to the mini player.
-                                        (if (!videoMode || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
+                                        // The record stands in the same way.
+                                        (if ((!videoMode && !vinyl) || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
                                 }
                                 .graphicsLayer {
                                     val shown = sleeveShown()
@@ -4237,7 +4270,7 @@ fun NowPlayingScreen(
                                 // Keep the standby in its original slot while the queue moves.
                                 // Do not remount an outgoing decoder past the ordinary cutoff.
                                 WhileShown({ !collapsePastHalf || (gestureArtwork && !collapseDone && pair?.incomingClip != null) }) {
-                                    CanvasPresentationHost(canvas.takeUnless { collapsePastHalf }, pair?.incomingClip.takeUnless { incomingFullWindow }) { clip, standby ->
+                                    CanvasPresentationHost(canvas.takeUnless { collapsePastHalf }, pair?.incomingClip.takeUnless { vinyl || incomingFullWindow }) { clip, standby ->
                                         val stillStart = remember(clip.url) { if (standby) null else stillAtMount() }
                                         CanvasArtworkPlayer(
                                             canvas = clip,
@@ -4345,6 +4378,28 @@ fun NowPlayingScreen(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
+                            if (vinylColors != null) {
+                                VinylStage(
+                                    art = art,
+                                    colors = vinylColors,
+                                    songKey = song.videoId,
+                                    isPlaying = isPlaying,
+                                    shown = shown,
+                                    scrub = scrub,
+                                    durationMs = durationMs,
+                                    controlsLocked = controlsLocked,
+                                    visible = { !docking() && p() < 0.5f && !overlayOpen.value },
+                                    onScrub = onScrub,
+                                    onScrubFinished = onScrubFinished,
+                                    onPlayPause = onPlayPause,
+                                    onBlockedControl = onBlockedControl,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            alpha = if (docking()) 0f else (1f - p() * 2f).coerceIn(0f, 1f)
+                                        },
+                                )
+                            }
                             // Measured stats stay on the sleeve's bottom centre. They
                             // fade away with Spotify's lower control deck rather than
                             // following the compact credits to the bottom edge.
