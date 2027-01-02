@@ -10,7 +10,9 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import com.music.bitchord.BuildConfig
+import androidx.media3.common.PlaybackParameters
 import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.audio.sound.SoundTap
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -74,6 +76,8 @@ class PrecisionAudioSink(
      * sink's to write; the spare stays quiet.
      */
     private val isAudible: () -> Boolean = { true },
+    /** The vinyl player's sound reading. It only ever reads; see [SoundTap]. */
+    private val soundTap: SoundTap? = null,
 ) : ForwardingAudioSink(delegate) {
 
     /** Whether the precision Float32 DSP path is currently active for the configured format. */
@@ -240,6 +244,8 @@ class PrecisionAudioSink(
         inputPcmEncoding = null
         targetOutputEncoding = null
         configuredSampleRate = 0
+        // Nothing decoded will pass from here, so what was measured is over.
+        soundTap?.flush()
         if (isAudible()) {
             AudioOutputStatus.publishOutputExactness(
                 exact = false,
@@ -363,6 +369,8 @@ class PrecisionAudioSink(
             if (blockTimeUs != C.TIME_UNSET && configuredSampleRate > 0) {
                 processedEndUs = blockTimeUs + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
             }
+            // After every DSP stage, on the samples on their way out.
+            soundTap?.write(audioBlock, blockTimeUs, configuredSampleRate)
             // The access-unit count describes the whole decoder buffer, so it is
             // reported once, on the first piece of it.
             val blockAccessUnits = if (framesEmittedForInput == 0L) encodedAccessUnitCount else 0
@@ -423,6 +431,9 @@ class PrecisionAudioSink(
         val delegatePosition = super.getCurrentPositionUs(sourceEnded)
         if (delegatePosition == AudioSink.CURRENT_POSITION_NOT_SET) return delegatePosition
         val position = delegatePosition
+        // The delegate's own position, not the karaoke-adjusted one: blocks are
+        // stamped on the way into the delegate, after karaoke has held them back.
+        if (isPrecisionActive) soundTap?.position(position)
         val processed = processedEndUs
         if (processed != C.TIME_UNSET) {
             dspChain.transition.leadUs = (processed - position).coerceAtLeast(0L)
@@ -431,7 +442,33 @@ class PrecisionAudioSink(
         return position - dspChain.karaoke.latencyUs
     }
 
+    override fun play() {
+        soundTap?.setPlaying(true)
+        super.play()
+    }
+
+    override fun pause() {
+        soundTap?.setPlaying(false)
+        super.pause()
+    }
+
+    override fun setVolume(volume: Float) {
+        soundTap?.setVolume(volume)
+        super.setVolume(volume)
+    }
+
+    override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
+        soundTap?.setSpeed(playbackParameters.speed)
+        super.setPlaybackParameters(playbackParameters)
+    }
+
+    override fun release() {
+        soundTap?.close()
+        super.release()
+    }
+
     override fun flush() {
+        soundTap?.flush()
         processedEndUs = C.TIME_UNSET
         dspChain.transition.leadUs = 0L
         streaming = false
@@ -449,6 +486,8 @@ class PrecisionAudioSink(
     }
 
     override fun reset() {
+        soundTap?.flush()
+        soundTap?.setPlaying(false)
         processedEndUs = C.TIME_UNSET
         dspChain.transition.leadUs = 0L
         streaming = false

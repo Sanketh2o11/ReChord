@@ -13,6 +13,7 @@ import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
+import com.music.bitchord.playback.audio.sound.SoundMeter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -166,6 +167,47 @@ class PrecisionAudioSinkTest {
         .setChannelCount(channelCount)
         .setSampleRate(48000)
         .build()
+
+    // ---- Vinyl sound reading -------------------------------------------------
+
+    @Test
+    fun `the sound reading never changes the bytes, watched or not`() {
+        fun run(watched: Boolean?, encoding: Int, floatOutput: Boolean): List<Byte> {
+            val delegate = FakeAudioSink()
+            val meter = SoundMeter(startsThread = false)
+            val sink = PrecisionAudioSink(
+                delegate = delegate,
+                dspChain = idleDspChain(),
+                enableFloatOutput = floatOutput,
+                soundTap = if (watched == null) null else meter.newTap(),
+            )
+            meter.setWatched(watched == true)
+            sink.configure(AudioSink.AudioSinkConfig.Builder(rawFormat(encoding)).build())
+            sink.play()
+
+            val input = ByteBuffer.allocateDirect(4096).order(ByteOrder.nativeOrder())
+            var value = 7
+            while (input.hasRemaining()) {
+                value = value * 31 + 11
+                input.put(value.toByte())
+            }
+            input.flip()
+            assertTrue(sink.handleBuffer(input, 0L, 1))
+            meter.drain()
+            sink.getCurrentPositionUs(false)
+
+            val output = delegate.lastHandledBuffer!!.duplicate().apply { position(0) }
+            return List(output.remaining()) { output.get() }
+        }
+
+        // 16-bit through to 16-bit, and 24-bit through to float: neither is dithered.
+        for ((encoding, floatOutput) in listOf(C.ENCODING_PCM_16BIT to false, C.ENCODING_PCM_24BIT to true)) {
+            val without = run(watched = null, encoding, floatOutput)
+            assertTrue(without.isNotEmpty())
+            assertEquals(without, run(watched = false, encoding, floatOutput))
+            assertEquals(without, run(watched = true, encoding, floatOutput))
+        }
+    }
 
     // ---- Bit-exactness -----------------------------------------------------
     //

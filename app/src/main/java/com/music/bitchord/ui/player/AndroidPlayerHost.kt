@@ -28,6 +28,8 @@ import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.AudioRouting
 import com.music.bitchord.playback.AutoMixVisualFeed
+import com.music.bitchord.playback.SoundLevels
+import com.music.bitchord.playback.audio.sound.SoundMeter
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.DacVolume
 import com.music.bitchord.playback.cast.CastController
@@ -62,6 +64,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     private val main = Handler(Looper.getMainLooper())
 
     override val autoMixVisualState get() = AutoMixVisualFeed.state
+
+    override val soundLevels: SoundLevels = SoundMeter.shared.levels {
+        CastController.state.value.casting ||
+            WearBridge.watchOutput.value.active ||
+            LanConnect.speakerPeer.value != null
+    }
 
     override fun onAutoMixScrubIntent() = AutoMixVisualFeed.cancel()
 
