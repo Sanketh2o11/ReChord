@@ -261,8 +261,9 @@ internal fun PlayerScrubber(
             mixing = mixing,
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
-            vibrant = ink != null,
+            vibrant = ink != null && ink.activeNow == null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
+            activeColorNow = ink?.activeNow,
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
             markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
         )
@@ -770,8 +771,9 @@ internal fun VolumeRow(
             idleHeight = 6.dp,
             activeHeight = 10.dp,
             modifier = Modifier.weight(1f),
-            vibrant = ink != null,
+            vibrant = ink != null && ink.activeNow == null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
+            activeColorNow = ink?.activeNow,
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
         )
         Spacer(Modifier.width(10.dp))
@@ -1187,14 +1189,25 @@ private fun sliderChromeInk(): Color =
 private const val SLIDER_TRACK_ALPHA = 0.6f
 
 /** Played, unplayed and the Automix window, in the bars' ink. */
-internal data class SliderInk(val active: Color, val inactive: Color, val marker: Color)
+internal data class SliderInk(
+    val active: Color,
+    val inactive: Color,
+    val marker: Color,
+    /** Set where the played part fades between colours, and then used instead of [active]. */
+    val activeNow: (() -> Color)? = null,
+)
 
 /** Null where the bars are drawn as they always were. */
 @Composable
 internal fun sliderInk(): SliderInk? {
-    // The vinyl player's bars are in its cover's colour.
-    LocalPlayerAccent.current?.let {
-        return SliderInk(active = it, inactive = Color.White.copy(alpha = 0.26f), marker = Color.White.copy(alpha = 0.5f))
+    // The vinyl player's bars are in its cover's colour, and not dodged.
+    LocalPlayerAccent.current?.let { accent ->
+        return SliderInk(
+            active = Color.White,
+            inactive = Color.White.copy(alpha = 0.26f),
+            marker = Color.White.copy(alpha = 0.5f),
+            activeNow = { accent.value },
+        )
     }
     return if (LocalPlayerChrome.current && SLIDERS_DODGED) {
         SliderInk(
@@ -1693,9 +1706,11 @@ private fun PillSegment(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
+        val accent = LocalPlayerAccent.current.takeIf { !highlighted }
         val tint = when {
             vibrant && chrome -> brightRowInk()
-            !highlighted -> LocalPlayerAccent.current ?: chromeWhite(0.75f)
+            accent != null -> Color.White
+            !highlighted -> chromeWhite(0.75f)
             chrome -> Color.White.copy(alpha = CHROME_FULL_ALPHA)
             else -> Color.White
         }
@@ -1712,7 +1727,7 @@ private fun PillSegment(
                     strokeWidth = 2.dp,
                 )
             } else if (icon != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.tintedBy(accent), verticalAlignment = Alignment.CenterVertically) {
                     // The size travels with the icon, so the outgoing glyph
                     // fades at its own size rather than the incoming one's.
                     Crossfade(
@@ -1743,6 +1758,7 @@ private fun PillSegment(
                     color = tint,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier.tintedBy(accent),
                 )
             }
         }
@@ -1947,10 +1963,11 @@ internal fun BottomGlyph(
         // Not while lit: the tile's cut-out needs the glyph drawn plainly in the
         // layer above, which is blended as a whole.
         val chrome = LocalPlayerChrome.current && !highlighted
+        val accent = LocalPlayerAccent.current.takeIf { !highlighted }
         val tint = when {
             vibrant && chrome -> brightRowInk()
-            highlighted -> Color.White
-            else -> LocalPlayerAccent.current ?: chromeWhite(0.75f)
+            highlighted || accent != null -> Color.White
+            else -> chromeWhite(0.75f)
         }
         val glyphChrome = when {
             blendInParent -> Modifier
@@ -1962,7 +1979,7 @@ internal fun BottomGlyph(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(iconSize).then(glyphChrome),
+                modifier = Modifier.size(iconSize).then(glyphChrome).tintedBy(accent),
             )
         } else if (label != null) {
             Text(
@@ -1970,7 +1987,7 @@ internal fun BottomGlyph(
                 color = tint,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = glyphChrome,
+                modifier = glyphChrome.tintedBy(accent),
             )
         }
     }

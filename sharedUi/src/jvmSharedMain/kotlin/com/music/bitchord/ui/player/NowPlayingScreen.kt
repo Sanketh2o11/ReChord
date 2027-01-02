@@ -190,6 +190,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 
@@ -574,6 +575,9 @@ private var lastHeroSettled = false
  * the way still to go.
  */
 private const val DOCK_FADE_LEAD = 0.15f
+
+/** The part of the trip to the mini player over which the record turns into the square cover. */
+private const val VINYL_DOCK_SHARE = 0.15f
 
 /** The least the faded player is drawn at while docking — see the player's fade. */
 private const val DOCK_FADE_FLOOR = 1f / 255f
@@ -1729,6 +1733,7 @@ fun NowPlayingScreen(
     }
     fun coverLoaded() = autoMixFrames != null || art.loaded
     val vinylColors = if (vinyl) rememberVinylColors(art.url) else null
+    val vinylAccent = vinylColors?.let { rememberFadingColor(it.middle, snap = reduceAnimation) }
     // Sticky, unlike [PlayerArtwork.loaded]: the banner is the shape of the player rather
     // than a property of the track in it. Waiting on each new cover would
     // collapse the banner into a card and blow it back out on every skip —
@@ -2234,6 +2239,9 @@ fun NowPlayingScreen(
     // so the cover lands on the bar rather than on a ghost of the player.
     val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
     val clipTransitionAlpha: () -> Float = { (1f - 2f * p()).coerceIn(0f, 1f) * dockFade() }
+    // The vinyl player's record against the square cover that flies to the mini
+    // player: 1 with the player open, 0 once the first part of the trip is done.
+    val recordShare: () -> Float = { ((dockT() - (1f - VINYL_DOCK_SHARE)) / VINYL_DOCK_SHARE).coerceIn(0f, 1f) }
 
     // The clip's own frame, standing in for it while the sleeve moves — so
     // opening, closing, and collapsing into the lyrics or the queue carry
@@ -2426,7 +2434,7 @@ fun NowPlayingScreen(
         // And off everywhere with "Disable blend effects".
         // Nor under the vinyl player, whose controls are in the cover's colour.
         chrome = !disableBlendEffects && !videoFullscreen && !vinyl,
-        accent = vinylColors?.middle,
+        accent = vinylAccent,
         softened = !spotifyCanvasPresentation &&
             (playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.LEGACY),
         frost = frost,
@@ -2655,9 +2663,9 @@ fun NowPlayingScreen(
                             art = art,
                             autoMixFrames = autoMixFrames,
                             artLoaded = coverLoaded(),
-                            // The record stands in the cover's place, except on
-                            // its way to the mini player.
-                            coverAlpha = { if (!vinyl || docking()) 1f else 0f },
+                            // The record stands in the cover's place, and crosses
+                            // over to it on the way to the mini player.
+                            coverAlpha = { if (vinyl) 1f - recordShare() else 1f },
                             canvas = canvas,
                             canvasPair = pair,
                             canvasRendered = canvasRendered,
@@ -2834,14 +2842,14 @@ fun NowPlayingScreen(
                                     scrub = scrub,
                                     durationMs = durationMs,
                                     controlsLocked = controlsLocked,
-                                    visible = { !docking() && !overlayOpen.value },
+                                    visible = { recordShare() > 0f && !overlayOpen.value },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
                                     onPlayPause = onPlayPause,
                                     onBlockedControl = onBlockedControl,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .graphicsLayer { alpha = if (docking()) 0f else 1f },
+                                        .graphicsLayer { alpha = recordShare() },
                                 )
                             }
                             // The stats belong to the player, not to the sleeve, so
@@ -4081,8 +4089,13 @@ fun NowPlayingScreen(
                                         // picture box stands in, still frame first.
                                         // The sleeve is only the collapsed header's
                                         // thumbnail, and what flies to the mini player.
-                                        // The record stands in the same way.
-                                        (if ((!videoMode && !vinyl) || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
+                                        // The record stands in the same way, and
+                                        // crosses over to it on the way to the bar.
+                                        when {
+                                            vinyl -> max((p() * 2f - 1f).coerceIn(0f, 1f), 1f - recordShare())
+                                            !videoMode || docking() -> 1f
+                                            else -> (p() * 2f - 1f).coerceIn(0f, 1f)
+                                        }
                                 }
                                 .graphicsLayer {
                                     val shown = sleeveShown()
@@ -4388,7 +4401,7 @@ fun NowPlayingScreen(
                                     scrub = scrub,
                                     durationMs = durationMs,
                                     controlsLocked = controlsLocked,
-                                    visible = { !docking() && p() < 0.5f && !overlayOpen.value },
+                                    visible = { recordShare() > 0f && p() < 0.5f && !overlayOpen.value },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
                                     onPlayPause = onPlayPause,
@@ -4396,7 +4409,7 @@ fun NowPlayingScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .graphicsLayer {
-                                            alpha = if (docking()) 0f else (1f - p() * 2f).coerceIn(0f, 1f)
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) * recordShare()
                                         },
                                 )
                             }

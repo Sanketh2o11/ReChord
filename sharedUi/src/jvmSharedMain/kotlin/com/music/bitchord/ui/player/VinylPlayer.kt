@@ -52,6 +52,7 @@ import com.music.bitchord.playback.SoundFrame
 import com.music.bitchord.playback.SoundLevels
 import com.music.bitchord.sharedui.resources.*
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.abs
@@ -97,8 +98,12 @@ private const val COVER_FADE_MS = 700
 private const val DOTS = 1900
 private const val WAVES = 8
 
-/** A smoothed frame time past this and half the dots are left out. */
+/** A smoothed frame time past this, for this long, and half the dots are left out. */
 private const val LATE_FRAME_SECONDS = 0.022f
+private const val LATE_RUN_SECONDS = 1f
+
+/** The most one frame counts for in that average, so a single stall says little. */
+private const val COUNTED_FRAME_SECONDS = 0.04f
 
 private fun ease(rate: Float, dt: Float): Float = 1f - exp(-dt * rate)
 
@@ -160,7 +165,8 @@ private class VinylMotion {
     var still = false
     var shown = 0f
     var levels: SoundLevels? = null
-    var colors: VinylColors? = null
+    private var colors: VinylColors? = null
+    private var songKey: String? = null
 
     // What is drawn.
     var angle = 0f
@@ -183,7 +189,9 @@ private class VinylMotion {
     }
 
     private var lastNanos = 0L
+    private var running = false
     private var frameSeconds = 0.016f
+    private var lateSeconds = 0f
     private var spin = 0f
     private var lift = 0f
     private var time = 0f
@@ -199,7 +207,6 @@ private class VinylMotion {
     private var highs = 0f
     private var rough = 0f
     private var usualBass = 0f
-    private var usualMelody = 0f
     private var beat = 0f
     private var quiet = 0f
     private var pull = 0f
@@ -241,21 +248,33 @@ private class VinylMotion {
         else -> 2
     }
 
-    /** The loop is starting again, so the time since it last ran does not count. */
+    /** There is something to move. Only after a [rest] does the time in between not count. */
     fun wake() {
-        lastNanos = 0L
-        primed = false
         settled = false
+        if (running) return
+        running = true
+        lastNanos = 0L
     }
 
-    fun songChanged() {
-        lift = NEEDLE_LIFT_SECONDS
-        usualBass = 0f
-        usualMelody = 0f
-        beat = 0f
-        quiet = 0f
-        fewDots = false
+    /** No more frames are being asked for. */
+    fun rest() {
+        running = false
         primed = false
+    }
+
+    /** Takes up the song and its colours as they are now, without stopping anything. */
+    fun follow(song: String, tones: VinylColors) {
+        colors = tones
+        if (songKey != null && songKey != song) {
+            lift = NEEDLE_LIFT_SECONDS
+            usualBass = 0f
+            beat = 0f
+            quiet = 0f
+            fewDots = false
+            lateSeconds = 0f
+            primed = false
+        }
+        songKey = song
     }
 
     fun step(nanos: Long) {
@@ -271,8 +290,10 @@ private class VinylMotion {
         angle = (angle + spin * dt) % 360f
 
         if (playing && !still && dt > 0f) {
-            frameSeconds += (dt - frameSeconds) * 0.05f
-            if (frameSeconds > LATE_FRAME_SECONDS) fewDots = true
+            val counted = min(dt, COUNTED_FRAME_SECONDS)
+            frameSeconds += (counted - frameSeconds) * 0.05f
+            lateSeconds = if (frameSeconds > LATE_FRAME_SECONDS) lateSeconds + counted else 0f
+            if (lateSeconds >= LATE_RUN_SECONDS) fewDots = true
         }
 
         var heard = false
@@ -295,16 +316,19 @@ private class VinylMotion {
                 melodyHits = frame.melodyHits
                 primed = true
             } else {
+                primed = false
                 // The sound cannot be read: gentle steady waves, and no beats made up.
                 nowBass = 0.22f
                 nowMelody = 0.22f
                 nowHighs = 0.16f
             }
+        } else {
+            // Hits counted while nothing was read are not news when reading starts again.
+            primed = false
         }
 
         val rise = nowBass - usualBass
         usualBass += (nowBass - usualBass) * ease(4f, dt)
-        usualMelody += (nowMelody - usualMelody) * ease(3f, dt)
         sinceWave += dt
         beat = max(nowBass, beat * exp(-dt / 14f))
         rough += (nowRough - rough) * ease(5f, dt)
@@ -340,12 +364,12 @@ private class VinylMotion {
 
         var colourSettled = true
         colors?.let { target ->
-            val share = if (still || !coloured) 1f else ease(3.5f, dt)
+            val share = if (still || !coloured) 1f else colourShare(dt)
             inner = lerp(inner, target.inner, share)
             middle = lerp(middle, target.middle, share)
             outer = lerp(outer, target.outer, share)
             coloured = true
-            colourSettled = inner.isNear(target.inner) && middle.isNear(target.middle) && outer.isNear(target.outer)
+            colourSettled = inner.isCloseTo(target.inner) && middle.isCloseTo(target.middle) && outer.isCloseTo(target.outer)
         }
 
         val needleTarget = when {
@@ -359,9 +383,6 @@ private class VinylMotion {
             !wavesLeft && burst < 0.01f && pull < 0.01f && colourSettled &&
             abs(needleTarget - needle) < 0.05f
     }
-
-    private fun Color.isNear(other: Color): Boolean =
-        abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue) < 0.02f
 
     /** Takes the place of the wave closest to its end. */
     private fun addWave(strength: Float, phase: Float, speed: Float, width: Float, life: Float) {
@@ -420,15 +441,12 @@ private class VinylMotion {
     }
 }
 
-/** What wakes the frame loop, and whether it keeps running. */
+/** What restarts the frame loop. The song and its colours are taken up by the running one. */
 private data class VinylWake(
     val playing: Boolean,
     val visible: Boolean,
     val still: Boolean,
     val held: Boolean,
-    val shown: Float,
-    val songKey: String,
-    val colors: VinylColors,
 )
 
 /**
@@ -479,31 +497,42 @@ internal fun VinylStage(
     LaunchedEffect(motion, lifecycle) {
         val levels = PlayerPlatform.host.soundLevels
         motion.levels = levels
-        var lastSong: String? = null
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            snapshotFlow {
-                // The playhead only wakes the loop where it is not already running.
-                VinylWake(
-                    playing, isVisible(), still, held,
-                    if (playing && !still) 0f else position(), song, tones,
-                )
-            }.collectLatest { wake ->
-                if (lastSong != null && lastSong != wake.songKey) motion.songChanged()
-                lastSong = wake.songKey
-                motion.playing = wake.playing
-                motion.still = wake.still
-                motion.held = wake.held
-                motion.colors = wake.colors
-                if (!wake.visible) return@collectLatest
-                motion.wake()
+            // The sound is watched by itself, so that nothing which only restarts
+            // the loop ends the reading and begins it again.
+            launch {
                 try {
-                    levels?.setWatched(wake.playing && !wake.still)
-                    do {
-                        withFrameNanos { clock.longValue = it }
-                    } while ((wake.playing && !wake.still) || wake.held || !motion.settled)
+                    snapshotFlow { playing && !still && isVisible() }.collect { levels?.setWatched(it) }
                 } finally {
                     levels?.setWatched(false)
                 }
+            }
+            suspend fun nextFrame() = withFrameNanos {
+                motion.follow(song, tones)
+                clock.longValue = it
+            }
+            try {
+                snapshotFlow { VinylWake(playing, isVisible(), still, held) }.collectLatest { wake ->
+                    motion.playing = wake.playing
+                    motion.still = wake.still
+                    motion.held = wake.held
+                    if (!wake.visible) {
+                        motion.rest()
+                    } else if ((wake.playing && !wake.still) || wake.held) {
+                        motion.wake()
+                        while (true) nextFrame()
+                    } else {
+                        // Standing still: run until settled, and again whenever the
+                        // song, its colours or the playhead change.
+                        snapshotFlow { Triple(song, tones, position()) }.collectLatest {
+                            motion.wake()
+                            do nextFrame() while (!motion.settled)
+                            motion.rest()
+                        }
+                    }
+                }
+            } finally {
+                motion.rest()
             }
         }
     }
@@ -544,6 +573,9 @@ internal fun VinylStage(
                     var lifted = false
                     held = true
                     motion.held = true
+                    fun angleTo(at: Offset): Float = atan2(deck.pivot.x - at.x, at.y - deck.pivot.y) * DEGREES
+                    // The grab can be well off the arm, which must not jump to it.
+                    val grab = motion.needle - angleTo(down.position)
                     try {
                         while (true) {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
@@ -557,11 +589,7 @@ internal fun VinylStage(
                                 continue
                             }
                             moved = true
-                            val finger = atan2(
-                                deck.pivot.x - change.position.x,
-                                change.position.y - deck.pivot.y,
-                            ) * DEGREES
-                            motion.needle = finger.coerceIn(REST_ANGLE - 2f, last)
+                            motion.needle = (angleTo(change.position) + grab).coerceIn(REST_ANGLE - 2f, last)
                             if (motion.needle >= first && !locked && duration > 0L) {
                                 scrubTo(((motion.needle - first) / (last - first)).coerceIn(0f, 1f))
                             }

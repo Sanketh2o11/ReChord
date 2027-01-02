@@ -96,6 +96,8 @@ fun ThinSlider(
     idleHeight: Dp = 7.dp,
     activeHeight: Dp = 12.dp,
     activeColor: Color = Color.White.copy(alpha = 0.92f),
+    /** Takes the place of [activeColor] where it changes by itself: read in draw, not composition. */
+    activeColorNow: (() -> Color)? = null,
     inactiveColor: Color = Color.White.copy(alpha = 0.26f),
     /** Halfway between the two track colours: visible against unplayed, invisible under played. */
     markerColor: Color = Color.White.copy(alpha = 0.5f),
@@ -248,9 +250,10 @@ fun ThinSlider(
             // dot under the sheen.
             val filled = size.width * fraction * fillFactor
             if (filled > 0f) {
-                val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
+                val played = activeColorNow?.invoke() ?: activeColor
+                val alpha = if (dragging) played.alpha else mixPulse?.alpha(played.alpha) ?: played.alpha
                 drawRoundRect(
-                    color = activeColor.copy(alpha = alpha),
+                    color = played.copy(alpha = alpha),
                     size = Size(
                         filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
                         size.height,
@@ -277,7 +280,10 @@ fun ThinSlider(
             exit = fadeOut(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)),
         ) {
             // Outside the dodge, so in plain white rather than its grey ink.
-            MixSheen(height = height, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
+            MixSheen(
+                height = height,
+                color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColorNow?.invoke() ?: activeColor,
+            )
         }
     }
 }

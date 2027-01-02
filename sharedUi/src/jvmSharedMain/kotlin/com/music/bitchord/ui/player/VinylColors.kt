@@ -3,12 +3,21 @@ package com.music.bitchord.ui.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
 import coil3.compose.LocalPlatformContext
 import com.music.bitchord.ui.graphics.ColorUtils
 import com.music.bitchord.ui.graphics.Swatch
@@ -16,10 +25,61 @@ import com.music.bitchord.ui.graphics.paletteSwatches
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.min
 
-/** The cover's colour for the controls under the vinyl player; null on every other player. */
-internal val LocalPlayerAccent = compositionLocalOf<Color?> { null }
+/**
+ * The cover's colour for the controls under the vinyl player; null on every
+ * other player. A [State], so that a fade is read by whatever draws it and
+ * recomposes nothing on the way here.
+ */
+internal val LocalPlayerAccent = compositionLocalOf<State<Color>?> { null }
+
+/** How fast colours follow a new cover, per second: the dots and the controls alike. */
+private const val COLOUR_RATE = 3.5f
+
+/** The share of the way to the new colour to go in [seconds]. */
+internal fun colourShare(seconds: Float): Float = 1f - exp(-seconds * COLOUR_RATE)
+
+internal fun Color.isCloseTo(other: Color): Boolean =
+    abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue) < 0.02f
+
+/** [target], faded to as the dots are. At once where [snap] is set. */
+@Composable
+internal fun rememberFadingColor(target: Color, snap: Boolean): State<Color> {
+    val color = remember { mutableStateOf(target) }
+    LaunchedEffect(target, snap) {
+        if (snap) color.value = target
+        var last = withFrameNanos { it }
+        while (color.value != target) {
+            withFrameNanos { now ->
+                val next = lerp(color.value, target, colourShare((now - last) / 1e9f))
+                color.value = if (next.isCloseTo(target)) target else next
+                last = now
+            }
+        }
+    }
+    return color
+}
+
+/** Recolours white content in [color], read in draw. Does nothing where it is null. */
+internal fun Modifier.tintedBy(color: State<Color>?): Modifier =
+    if (color == null) {
+        this
+    } else {
+        drawWithCache {
+            val bounds = size.toRect()
+            val paint = Paint()
+            onDrawWithContent {
+                paint.colorFilter = ColorFilter.tint(color.value)
+                drawIntoCanvas { canvas ->
+                    canvas.saveLayer(bounds, paint)
+                    drawContent()
+                    canvas.restore()
+                }
+            }
+        }
+    }
 
 /** The three colours the vinyl player takes from a cover: its dots from the inside out. */
 @Immutable

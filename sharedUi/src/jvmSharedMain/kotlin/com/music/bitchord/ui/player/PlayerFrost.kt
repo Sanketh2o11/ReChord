@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,7 +84,7 @@ internal fun FrostedPlayerFrame(
     /** [LocalChromeSoftened], alongside [chrome]. */
     softened: Boolean = false,
     /** [LocalPlayerAccent], alongside [chrome]. */
-    accent: Color? = null,
+    accent: State<Color>? = null,
     frost: PlayerFrost?,
     live: Boolean,
     /** Read off composition, so a panel opening recomposes nothing here. */
